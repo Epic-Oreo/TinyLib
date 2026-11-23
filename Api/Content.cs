@@ -1,0 +1,51 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using TinyLib.Internal;
+
+namespace TinyLib
+{
+  /// <summary>
+  /// Entry point for content mods. In your mod's OnInitializeMelon:
+  /// <code>
+  /// var pack = Content.CreatePack("MyMod");
+  /// pack.AddItem(new CustomItemDefinition { ... });
+  /// pack.AddPlant(new CustomPlantDefinition { ... });
+  /// </code>
+  /// Register everything before a save is loaded (OnInitializeMelon is the right place). The game reads
+  /// its item and plant lists once, when the farm scene starts.
+  /// </summary>
+  public static class Content
+  {
+    /// <summary>
+    /// Creates a content pack. <paramref name="packId"/> (letters and digits only) prefixes every save
+    /// name, so two mods can't clash. Keep it stable: changing it drops the pack's content from saves.
+    /// </summary>
+    /// <param name="assembly">Where embedded textures are read from. Defaults to the calling mod's DLL.</param>
+    [MethodImpl(MethodImplOptions.NoInlining)] // keep GetCallingAssembly accurate
+    public static ContentPack CreatePack(string packId, Assembly assembly = null)
+    {
+      return ContentRegistry.CreatePack(packId, assembly ?? Assembly.GetCallingAssembly());
+    }
+
+    /// <summary>
+    /// A built item by its full id (e.g. "mymod.glowberry" or a game Item.Id), or null.
+    /// Items are built when the game first loads its content, so this is null before that.
+    /// </summary>
+    public static Item FindItem(string itemId) => ContentRegistry.FindItem(itemId);
+
+    /// <summary>Every item added through TinyLib that has been built so far.</summary>
+    public static IReadOnlyList<Item> CustomItems => ContentRegistry.BuiltItems;
+
+    /// <summary>
+    /// The hidden object a plant spawns to drop <paramref name="item"/>: what PlantData.output_Main,
+    /// output_Extra, output_Secondary, output_Sap and output_Produce hold. Use it in ModifyPlant to
+    /// change a drop. Only works once the content is built (inside ModifyPlant it always is).
+    /// </summary>
+    public static UnityEngine.GameObject DropTemplate(Item item) => ContentRegistry.TemplateFor(item);
+
+    /// <summary>True once the custom content has been built (the game has loaded its content).</summary>
+    public static bool IsBuilt => ContentRegistry.IsBuilt;
+  }
+}

@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+namespace TinyLib
+{
+  /// <summary>
+  /// Chat-style commands for the console (TinyLib.UI.ConsoleWindow). Everything typed starting with
+  /// "/" is a command: "/help", "/report". TinyLib has the basic ones (help, clear, style, reload,
+  /// report); other mods add theirs with <see cref="Register"/>, e.g. TinyUtility's /give and /gold.
+  /// <code>
+  /// Commands.Register(new Commands.Command
+  /// {
+  ///   Name = "hello", Usage = "[name]", Description = "Says hello.",
+  ///   Run = ctx => ctx.Reply("Hello " + (ctx.Arg(0) ?? "farmer")),
+  /// });
+  /// </code>
+  /// </summary>
+  public static class Commands
+  {
+    public sealed class Command
+    {
+      public string Name;
+      public string[] Aliases = new string[0];
+      /// <summary>Arguments shown in /help, e.g. "&lt;item&gt; [amount]".</summary>
+      public string Usage = "";
+      public string Description = "";
+      public Action<CommandContext> Run;
+    }
+
+    /// <summary>What a command gets: its arguments, and where to write its answer.</summary>
+    public sealed class CommandContext
+    {
+      public string Name;
+      /// <summary>Arguments split on spaces; "quoted text" stays one argument.</summary>
+      public string[] Args;
+      /// <summary>Everything after the command name, as typed.</summary>
+      public string Rest;
+      internal Action<string, LogKind> Output;
+
+      public void Reply(string text) => Output(text, LogKind.Command);
+      public void Error(string text) => Output(text, LogKind.Error);
+      public string Arg(int i) => i < Args.Length ? Args[i] : null;
+    }
+
+    public enum LogKind { Info, Warning, Error, Command, Input }
+
+    private static readonly Dictionary<string, Command> _byName = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
+    private static readonly List<Command> _all = new List<Command>();
+
+    public static IReadOnlyList<Command> All => _all;
+
+    /// <summary>Adds a command. Names and aliases are without the "/". A later one with the same name replaces the old.</summary>
+    public static void Register(Command command)
+    {
+      if (command == null || string.IsNullOrEmpty(command.Name) || command.Run == null)
+        throw new ArgumentException("A command needs a Name and Run.");
+      _all.RemoveAll(c => c.Name.Equals(command.Name, StringComparison.OrdinalIgnoreCase));
+      _all.Add(command);
+      _all.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+      foreach (string name in new[] { command.Name }.Concat(command.Aliases ?? new string[0]))
+        _byName[name] = command;
+    }
+
+    /// <summary>Runs one line of input. Text without "/" isn't a command (there's no one to chat to).</summary>
+    public static void Execute(string line, Action<string, LogKind> output)
+    {
+      line = (line ?? "").Trim();
+      if (line.Length == 0) return;
+      output(line, LogKind.Input);
+
+      if (!line.StartsWith("/"))
+      {
+        output("Commands start with /. Type /help for the list.", LogKind.Warning);
+        return;
+      }
+
+      string body = line.Substring(1).Trim();
+      int space = body.IndexOf(' ');
+      string name = space < 0 ? body : body.Substring(0, space);
+      string rest = space < 0 ? "" : body.Substring(space + 1).Trim();
+
+      if (!_byName.TryGetValue(name, out var command))
+      {
+        var close = _all.Where(c => c.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).Select(c => "/" + c.Name).ToList();
+        output($"Unknown command /{name}." + (close.Count > 0 ? " Did you mean " + string.Join(", ", close) + "?" : " Type /help."), LogKind.Error);
+        return;
+      }
+
+      var ctx = new CommandContext { Name = command.Name, Args = Split(rest), Rest = rest, Output = output };
+      try
+      {
+        command.Run(ctx);
+      }
+      catch (Exception ex)
+      {
+        // Never ex.ToString() / "{ex}" here: building the stack trace of a BadImageFormatException
+        // crashed the game's Mono under Wine (it happened on /find, 2026-11-23). Type + message is safe.
+        string what = Describe(ex);
+        output($"/{command.Name} failed: {what}", LogKind.Error);
+        MelonLoader.MelonLogger.Error($"Command /{command.Name} failed: {what}");
+      }
+    }
+
+    /// <summary>An exception as "Type: message (inner: ...)", without touching its stack trace.</summary>
+    public static string Describe(Exception ex)
+    {
+      var sb = new StringBuilder();
+      for (int depth = 0; ex != null && depth < 4; ex = ex.InnerException, depth++)
+      {
+        if (depth > 0) sb.Append(" <- ");
+        sb.Append(ex.GetType().Name).Append(": ").Append(ex.Message);
+      }
+      return sb.ToString();
+    }
+
+    /// <summary>
+    /// The first <paramref name="max"/> lines, each on a new indented line, plus "...and N more".
+    /// For command replies. Plain loop, no LINQ.
+    /// </summary>
+    public static string ListLines(List<string> lines, int max)
+    {
+      var sb = new StringBuilder();
+      for (int i = 0; i < lines.Count && i < max; i++)
+        sb.Append("\n  ").Append(lines[i]);
+      if (lines.Count > max) sb.Append($"\n  ...and {lines.Count - max} more");
+      return sb.ToString();
+    }
+
+    /// <summary>Command names starting with what's typed, for Tab completion.</summary>
+    public static List<string> Complete(string partial)
+    {
+      partial = (partial ?? "").TrimStart('/');
+      return _all.SelectMany(c => new[] { c.Name }.Concat(c.Aliases))
+                 .Where(n => n.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
+                 .OrderBy(n => n.Length).ThenBy(n => n)
+                 .ToList();
+    }
+
+    private static string[] Split(string text)
+    {
+      var args = new List<string>();
+      var current = new StringBuilder();
+      bool quoted = false, any = false;
+      foreach (char c in text)
+      {
+        if (c == '"') { quoted = !quoted; any = true; continue; }
+        if (c == ' ' && !quoted)
+        {
+          if (any) args.Add(current.ToString());
+          current.Clear();
+          any = false;
+          continue;
+        }
+        current.Append(c);
+        any = true;
+      }
+      if (any) args.Add(current.ToString());
+      return args.ToArray();
+    }
+
+    // ============================================================================================
+    // Built-in commands
+    // ============================================================================================
+
+    static Commands()
+    {
+      Register(new Command
+      {
+        Name = "help", Aliases = new[] { "?" }, Usage = "[command]", Description = "Lists commands, or explains one.",
+        Run = ctx =>
+        {
+          string wanted = ctx.Arg(0)?.TrimStart('/');
+          if (wanted != null)
+          {
+            if (!_byName.TryGetValue(wanted, out var c)) { ctx.Error($"No command /{wanted}."); return; }
+            ctx.Reply($"/{c.Name} {c.Usage}\n  {c.Description}" +
+                      (c.Aliases.Length > 0 ? "\n  Also: " + string.Join(", ", c.Aliases.Select(a => "/" + a)) : ""));
+            return;
+          }
+          var sb = new StringBuilder("Commands (Tab completes, Up/Down for history):");
+          foreach (var c in _all)
+            sb.Append($"\n  /{c.Name} {c.Usage}  -  {c.Description}");
+          ctx.Reply(sb.ToString());
+        },
+      });
+
+      Register(new Command
+      {
+        Name = "style", Usage = "[game | dark | unity]", Description = "Shows or sets the menu style.",
+        Run = ctx =>
+        {
+          string wanted = ctx.Arg(0);
+          if (wanted == null) { ctx.Reply($"Menu style is {TinyLib.UI.TinyUI.Style}."); return; }
+          foreach (TinyLib.UI.MenuStyle style in Enum.GetValues(typeof(TinyLib.UI.MenuStyle)))
+          {
+            if (!style.ToString().Equals(wanted, StringComparison.OrdinalIgnoreCase)) continue;
+            TinyLib.UI.TinyUI.Style = style;
+            ctx.Reply($"Menu style is {style}.");
+            return;
+          }
+          ctx.Error("Use game, dark or unity.");
+        },
+      });
+
+      Register(new Command
+      {
+        Name = "reload", Description = "Reloads custom textures from disk.",
+        Run = ctx =>
+        {
+          ctx.Reply($"{DevTools.ReloadTextures()} sprite(s) changed.");
+        },
+      });
+
+      Register(new Command
+      {
+        Name = "report", Description = "Prints TinyLib's report: packs, content, sprite lint, warnings and errors.",
+        Run = ctx =>
+        {
+          ctx.Reply(DevTools.Report().TrimEnd());
+        },
+      });
+    }
+
+  }
+}
