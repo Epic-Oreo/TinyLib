@@ -1,0 +1,172 @@
+# Menu, windows and commands
+
+TinyLib runs an in-game menu and console that every mod shares (namespace `TinyLib.UI`, plus
+`TinyLib.Commands`). Your mod adds to it; TinyLib handles the look, the title bars, dragging,
+keeping clicks off the game, the cursor, and pausing the game's keys while the player types.
+
+| Key | What |
+|---|---|
+| `-` | Show / hide the menu |
+| `` ` `` | Console on / off |
+| `/` | Console, with "/" typed |
+
+The **TinyT** main menu shows mod sections, then a button for each registered window. Its **C**
+button opens **Settings** (console, menu style, texture reload, and mod settings); its **x** hides
+the menu.
+
+Needs references to `UnityEngine.IMGUIModule` (from the game's `missingLibs`) and
+`UnityEngine.TextRenderingModule`.
+
+## A menu section
+
+A block of IMGUI controls in the main menu, drawn with `GUILayout`:
+
+```csharp
+TinyUI.AddMenuSection("My Mod", () =>
+{
+  GUILayout.Label("Hello from my mod");
+  if (GUILayout.Button("Do the thing"))
+    DoTheThing();
+});
+```
+
+`order` (default 0) sorts sections; below 1000 they come before the window buttons, 1000 and up
+after. A null title draws no header.
+
+Options belong in **Settings** instead:
+
+```csharp
+TinyUI.AddSettingsSection("My Mod", () =>
+{
+  MySettings.ShowHints = GUILayout.Toggle(MySettings.ShowHints, " Show hints");
+});
+```
+
+## A window
+
+```csharp
+using TinyLib.UI;
+using UnityEngine;
+
+public sealed class FarmStatsWindow : TinyWindow
+{
+  private readonly ScrollList _list = new ScrollList();
+
+  public FarmStatsWindow() : base("Farm Stats", new Rect(320, 10, 300, 400)) { }
+
+  protected override void DrawContent()
+  {
+    if (Manager.instance == null) { GUILayout.Label("Load a farm first."); return; }
+
+    GUILayout.Label($"{Manager.instance.allPlants.Count} plants on the farm", TinyUI.HeaderLabel);
+    _list.Begin();
+    foreach (var plant in Manager.instance.allPlants)
+      if (plant != null) GUILayout.Label(plant.name);
+    _list.End();
+  }
+}
+
+// In OnInitializeMelon:
+TinyUI.RegisterWindow(new FarmStatsWindow());
+```
+
+That gives a "Farm Stats" button in the main menu, a title bar with a close "x", dragging, and
+the current menu style. Options on `TinyWindow`:
+
+| Member | Default | What |
+|---|---|---|
+| `Title`, `Rect` | | Title bar text; position and size. |
+| `Open`, `Toggle()` | closed | Show / hide. `OnOpened()` / `OnClosed()` are called. |
+| `FitHeight` | false | Height follows the content (good for button menus). Lists need a fixed height. |
+| `ShowInMainMenu` | true | Add an Open/Close button to the main menu. |
+| `MenuButtonLabel` | `Title` | That button's text. |
+| `MenuOrder` | 0 | Button order (lower first). |
+| `StaysWhenMenuHidden` | false | Keep drawing while `-` hides the menu (like the console). |
+| `OnCloseClicked()` | closes | What the "x" does. |
+| `HasCogButton`, `OnCogClicked()` | off | A "C" button at the top left of the title bar. |
+
+Don't call `GUI.Window` yourself; TinyLib assigns window ids and draws registered windows each
+frame. A window that throws while drawing is closed and logged.
+
+### Scrolling
+
+**Don't use `GUILayout.BeginScrollView`**: Unity's scrollbars crash in this game (see
+[Gotchas](gotchas.md#imgui-scrollbars-and-sliders)). Use `ScrollList`:
+
+```csharp
+private readonly ScrollList _list = new ScrollList();       // FollowEnd = true sticks to the bottom, like a log
+...
+_list.Begin();
+foreach (...) GUILayout.Button(...);
+_list.End();
+```
+
+It scrolls with the mouse wheel and draws its own scrollbar in the current style. Sliders
+(`GUILayout.HorizontalSlider`) crash for the same reason; use buttons or a text field.
+
+### Styles
+
+The player picks the style in Settings: **Game** (built from the game's own UI sprites), **Dark**,
+or **Unity**. Use the skin's styles (`GUI.skin.button` etc. are set for you) and these:
+
+- `TinyUI.HeaderLabel`, `TinyUI.SmallLabel` (hints), `TinyUI.CenteredLabel`.
+- `TinyUI.IsDarkStyle`: pick light text colours when true (the game style has a cream background).
+- Rich text (`<b>`, `<size>`) is only on in the Game style; use the label styles instead.
+
+## Commands
+
+Console commands start with `/`. Register yours in `OnInitializeMelon`:
+
+```csharp
+Commands.Register(new Commands.Command
+{
+  Name = "water",
+  Aliases = new[] { "w" },
+  Usage = "[all]",
+  Description = "Waters the plant under the mouse, or every plant.",
+  Run = ctx =>
+  {
+    if (Manager.instance == null) { ctx.Error("Load a farm first."); return; }
+    bool all = ctx.Arg(0) == "all";
+    int n = WaterPlants(all);
+    ctx.Reply($"Watered {n} plant(s).");
+  },
+});
+```
+
+- `ctx.Args`: the arguments split on spaces (`"quoted text"` stays together); `ctx.Arg(i)` is
+  null past the end; `ctx.Rest` is everything after the name as typed.
+- `ctx.Reply(text)` / `ctx.Error(text)` write to the console. `Commands.ListLines(lines, max)`
+  formats a list with "...and N more".
+- `/help` lists every command with its `Usage` and `Description`; Tab completes names.
+- Registering a name that exists replaces the old command.
+- An exception in `Run` is caught and shown as `Type: message`.
+
+TinyLib's own commands: `/help`, `/clear`, `/style`, `/reload`, `/report`.
+
+## The console and logging
+
+The console shows every mod's MelonLoader log lines and Unity's errors, so `LoggerInstance.Msg(...)`
+in your mod appears there. To write a line directly (from any thread):
+
+```csharp
+ConsoleWindow.Add("Something happened", Commands.LogKind.Warning);
+```
+
+`TinyUI.Console` is the window (`Open`, `Run("/command")`, `OpenForCommand()`).
+
+## Hotkeys
+
+Skip your hotkeys while the player is typing in a menu text box:
+
+```csharp
+public override void OnUpdate()
+{
+  if (TinyUI.IsTyping) return;
+  if (Input.GetKeyDown(KeyCode.F9)) DoSomething();
+}
+```
+
+While a text box has focus, TinyLib also pauses the game's own keys and camera (through the
+game's `Manager.disableFromSearch`, the flag its own search bar uses). `-`, `` ` `` and `/` are
+TinyLib's; the game only binds F11 itself, but check for clashes with its rebindable controls.

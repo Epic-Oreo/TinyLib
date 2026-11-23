@@ -9,6 +9,10 @@ A [MelonLoader](https://melonwiki.xyz) library mod for **Tiny Terraces** (Unity 
   - `Commands.Register(...)` for `/commands` in the console
   - Keys: `-` menu, `` ` `` console, `/` console with "/" typed
 
+## Docs
+Developer docs are in [`docs/`](docs/README.md): getting started, content, changing game content,
+JSON packs, textures, the menu/console API, and gotchas.
+
 ## Building
 `msbuild TinyLib.csproj`. Game paths are in `TinyT.Shared.props` (override with `-p:GameDir=...`); builds copy `TinyLib.dll` into the game's `Mods` folder (`-p:CopyToGameMods=false` to skip).
 
