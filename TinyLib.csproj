@@ -43,10 +43,6 @@
       <HintPath>$(MelonLoaderDir)\MelonLoader.dll</HintPath>
       <Private>False</Private>
     </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>$(MelonLoaderDir)\Newtonsoft.Json.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <Reference Include="UnityEngine.IMGUIModule">
       <HintPath>$(GameMissingLibsDir)\UnityEngine.IMGUIModule.dll</HintPath>
       <Private>False</Private>
@@ -57,6 +53,14 @@
     </Reference>
     <Reference Include="UnityEngine.InputLegacyModule">
       <HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.UIModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameManagedDir)\Unity.TextMeshPro.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine.UI">
@@ -95,11 +99,13 @@
     <Compile Include="UI\ScrollList.cs" />
     <Compile Include="UI\SettingsWindow.cs" />
     <Compile Include="UI\TinyUI.cs" />
+    <Compile Include="UI\VersionDisplay.cs" />
     <Compile Include="UI\TinyWindow.cs" />
     <Compile Include="UI\WindowChrome.cs" />
     <Compile Include="Internal\ContentRegistry.cs" />
     <Compile Include="Internal\ContentRegistry.Modify.cs" />
     <Compile Include="Internal\Diagnostics.cs" />
+    <Compile Include="Internal\Json.cs" />
     <Compile Include="Internal\JsonFields.cs" />
     <Compile Include="Internal\JsonPacks.cs" />
     <Compile Include="Internal\SpriteSlots.cs" />

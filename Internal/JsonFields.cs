@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace TinyLib.Internal
@@ -35,54 +34,55 @@ namespace TinyLib.Internal
       pairs.ToDictionary(p => p.Item1, p => p.Item2, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Sets every key of <paramref name="json"/> on <paramref name="target"/>. Unknown keys are reported.</summary>
-    public void Fill(object target, JObject json, string where, params string[] ignoreKeys)
+    public void Fill(object target, Dictionary<string, object> json, string where, params string[] ignoreKeys)
     {
       Type type = target.GetType();
       FieldInfo[] fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance);
       Aliases.TryGetValue(type, out var aliases);
 
-      foreach (var prop in json.Properties())
+      foreach (var prop in json)
       {
-        if (prop.Name.StartsWith("_") || ignoreKeys.Contains(prop.Name, StringComparer.OrdinalIgnoreCase)) continue;
-        string name = aliases != null && aliases.TryGetValue(prop.Name, out var real) ? real : prop.Name;
+        if (prop.Key.StartsWith("_") || ignoreKeys.Contains(prop.Key, StringComparer.OrdinalIgnoreCase)) continue;
+        string name = aliases != null && aliases.TryGetValue(prop.Key, out var real) ? real : prop.Key;
         FieldInfo field = fields.FirstOrDefault(f => f.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (field == null)
         {
-          Diag.Warning($"{where}: '{type.Name}' has no field '{prop.Name}', ignored. Close matches: " +
-                       string.Join(", ", Suggest(prop.Name, fields.Select(f => f.Name))));
+          Diag.Warning($"{where}: '{type.Name}' has no field '{prop.Key}', ignored. Close matches: " +
+                       string.Join(", ", Suggest(prop.Key, fields.Select(f => f.Name))));
           continue;
         }
         try
         {
-          field.SetValue(target, Convert(prop.Value, field.FieldType, $"{where}.{prop.Name}"));
+          field.SetValue(target, Convert(prop.Value, field.FieldType, $"{where}.{prop.Key}"));
         }
         catch (Exception ex)
         {
-          Diag.Error($"{where}.{prop.Name}: {ex.Message}");
+          Diag.Error($"{where}.{prop.Key}: {ex.Message}");
         }
       }
     }
 
-    public object Convert(JToken token, Type type, string where)
+    /// <summary>Converts a value from <see cref="Json.Parse"/> to <paramref name="type"/>.</summary>
+    public object Convert(object token, Type type, string where)
     {
-      if (token == null || token.Type == JTokenType.Null)
+      if (token == null)
         return type.IsValueType ? Activator.CreateInstance(type) : null;
 
-      if (type == typeof(string)) return token.Type == JTokenType.String ? (string)token : token.ToString();
-      if (type == typeof(int)) return (int)token;
-      if (type == typeof(float)) return (float)token;
-      if (type == typeof(double)) return (double)token;
-      if (type == typeof(bool)) return (bool)token;
+      if (type == typeof(string)) return Json.AsString(token);
+      if (type == typeof(int)) return Json.AsInt(token);
+      if (type == typeof(float)) return (float)Json.AsDouble(token);
+      if (type == typeof(double)) return Json.AsDouble(token);
+      if (type == typeof(bool)) return Json.AsBool(token);
       if (type.IsEnum) return ParseEnum(token, type);
-      if (type == typeof(Color32)) return TextureSources.Hex((string)token);
-      if (type == typeof(Color)) return (Color)TextureSources.Hex((string)token);
+      if (type == typeof(Color32)) return TextureSources.Hex(Json.AsString(token));
+      if (type == typeof(Color)) return (Color)TextureSources.Hex(Json.AsString(token));
       if (type == typeof(Func<Texture2D>)) return Texture(token, where);
 
-      if (type == typeof(Item)) return RequireItem((string)token, where);
+      if (type == typeof(Item)) return RequireItem(Json.AsString(token), where);
       if (type == typeof(GameObject))
       {
         // Plant outputs (output_Main...) are drop templates; give the item they should drop.
-        Item item = RequireItem((string)token, where);
+        Item item = RequireItem(Json.AsString(token), where);
         return ContentRegistry.TemplateFor(item);
       }
 
@@ -106,7 +106,8 @@ namespace TinyLib.Internal
       throw new ArgumentException($"can't set a {type.Name} from JSON (use ModifyItem/ModifyPlant in C# for this field).");
     }
 
-    private static IEnumerable<JToken> AsArray(JToken token) => token is JArray a ? (IEnumerable<JToken>)a : new[] { token };
+    /// <summary>A list, or a single value as a list of one.</summary>
+    private static List<object> AsArray(object token) => token as List<object> ?? new List<object> { token };
 
     private Item RequireItem(string id, string where)
     {
@@ -116,10 +117,10 @@ namespace TinyLib.Internal
       return item;
     }
 
-    private static object ParseEnum(JToken token, Type type)
+    private static object ParseEnum(object token, Type type)
     {
-      if (token.Type == JTokenType.Integer) return Enum.ToObject(type, (int)token);
-      string text = (string)token;
+      if (token is double) return Enum.ToObject(type, Json.AsInt(token));
+      string text = Json.AsString(token);
       foreach (string name in Enum.GetNames(type))
         if (name.Equals(text, StringComparison.OrdinalIgnoreCase)) return Enum.Parse(type, name);
       throw new ArgumentException($"'{text}' isn't a {type.Name}. Use one of: {string.Join(", ", Enum.GetNames(type))}.");
@@ -130,31 +131,34 @@ namespace TinyLib.Internal
     /// {"file": "top.png", "canvas": [27, 53], "at": [0, 0]} to pad it onto a canvas (TextureSources.OnCanvas),
     /// or {"palette": {"g": "2d935a"}, "rows": ["..g..", ".ggg."]} to draw it in text (TextureSources.FromAscii).
     /// </summary>
-    private Func<Texture2D> Texture(JToken token, string where)
+    private Func<Texture2D> Texture(object token, string where)
     {
-      if (token.Type == JTokenType.String)
-        return TextureSources.FromPng(PathInPack((string)token));
+      if (token is string path)
+        return TextureSources.FromPng(PathInPack(path));
 
-      if (token is JObject obj)
+      if (token is Dictionary<string, object> obj)
       {
-        if (obj["rows"] != null)
+        if (Json.Get(obj, "rows") != null)
         {
           var palette = new Dictionary<char, Color32>();
-          foreach (var p in ((JObject)obj["palette"] ?? new JObject()).Properties())
+          object paletteJson = Json.Get(obj, "palette");
+          if (paletteJson != null && !(paletteJson is Dictionary<string, object>)) throw new ArgumentException($"palette must be an object {{...}}, not {Json.Describe(paletteJson)}.");
+          foreach (var p in (Dictionary<string, object>)paletteJson ?? new Dictionary<string, object>())
           {
-            if (p.Name.Length != 1) throw new ArgumentException($"palette keys must be one character, not '{p.Name}'.");
-            palette[p.Name[0]] = TextureSources.Hex((string)p.Value);
+            if (p.Key.Length != 1) throw new ArgumentException($"palette keys must be one character, not '{p.Key}'.");
+            palette[p.Key[0]] = TextureSources.Hex(Json.AsString(p.Value));
           }
-          string[] rows = obj["rows"].Select(r => (string)r).ToArray();
+          string[] rows = AsArray(Json.Get(obj, "rows")).Select(Json.AsString).ToArray();
           return TextureSources.FromAscii(where, palette, rows);
         }
 
-        if (obj["file"] != null)
+        if (Json.Get(obj, "file") != null)
         {
-          Func<Texture2D> file = TextureSources.FromPng(PathInPack((string)obj["file"]));
-          if (obj["canvas"] == null) return file;
-          int[] canvas = obj["canvas"].Select(v => (int)v).ToArray();
-          int[] at = obj["at"]?.Select(v => (int)v).ToArray() ?? new[] { 0, 0 };
+          Func<Texture2D> file = TextureSources.FromPng(PathInPack(Json.AsString(Json.Get(obj, "file"))));
+          if (Json.Get(obj, "canvas") == null) return file;
+          int[] canvas = AsArray(Json.Get(obj, "canvas")).Select(Json.AsInt).ToArray();
+          object atJson = Json.Get(obj, "at");
+          int[] at = atJson != null ? AsArray(atJson).Select(Json.AsInt).ToArray() : new[] { 0, 0 };
           if (canvas.Length != 2 || at.Length != 2) throw new ArgumentException("canvas and at need two numbers: [width, height], [x, y].");
           return TextureSources.OnCanvas(file, canvas[0], canvas[1], at[0], at[1]);
         }

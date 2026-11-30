@@ -6,7 +6,9 @@ Content can be added without C#: a folder with a `pack.json` and its PNGs in
 <game>/UserData/TinyLib/Packs/<folder>/pack.json
 ```
 
-TinyLib loads every pack there at startup (it creates the folder and a README the first time).
+TinyLib loads every pack there when the game first loads its content, after every mod has started
+(it creates the folder and a README the first time). If a pack.json uses the same id as a C# mod's
+pack, the C# pack keeps it and the pack.json is skipped with an error.
 Problems show up in the console (`/report`) and in `MelonLoader/Latest.log`.
 
 ## Example

@@ -57,18 +57,37 @@ namespace TinyLib
     {
       if (command == null || string.IsNullOrEmpty(command.Name) || command.Run == null)
         throw new ArgumentException("A command needs a Name and Run.");
-      _all.RemoveAll(c => c.Name.Equals(command.Name, StringComparison.OrdinalIgnoreCase));
+      Command old = _all.Find(c => c.Name.Equals(command.Name, StringComparison.OrdinalIgnoreCase));
+      if (old != null)
+      {
+        _all.Remove(old);
+        foreach (string name in NamesOf(old)) // the replaced command's aliases must not keep running it
+          if (_byName.TryGetValue(name, out var owner) && owner == old) _byName.Remove(name);
+      }
       _all.Add(command);
       _all.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
-      foreach (string name in new[] { command.Name }.Concat(command.Aliases ?? new string[0]))
+      foreach (string name in NamesOf(command))
+      {
+        if (_byName.TryGetValue(name, out var other) && other != command)
+          MelonLoader.MelonLogger.Warning($"[TinyLib] /{name} belonged to /{other.Name}; it now runs /{command.Name}.");
         _byName[name] = command;
+      }
     }
 
-    /// <summary>Runs one line of input. Text without "/" isn't a command (there's no one to chat to).</summary>
+    private static IEnumerable<string> NamesOf(Command c) => new[] { c.Name }.Concat(c.Aliases ?? new string[0]);
+
+    /// <summary>
+    /// Gets typed lines that don't start with "/" (e.g. multiplayer chat). Return true when handled:
+    /// the line isn't echoed then, so the handler shows it its own way. Null or false: the usual hint.
+    /// </summary>
+    public static Func<string, bool> PlainTextHandler;
+
+    /// <summary>Runs one line of input. Text without "/" goes to <see cref="PlainTextHandler"/>, if it takes it.</summary>
     public static void Execute(string line, Action<string, LogKind> output)
     {
       line = (line ?? "").Trim();
       if (line.Length == 0) return;
+      if (!line.StartsWith("/") && PlainTextHandler != null && PlainTextHandler(line)) return;
       output(line, LogKind.Input);
 
       if (!line.StartsWith("/"))

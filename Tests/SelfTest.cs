@@ -1,0 +1,113 @@
+// Checks for TinyLib's parsers, run outside the game with mono: see run.sh.
+// Not part of TinyLib.csproj (it lists its files), so it never ships in the mod.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using TinyLib;
+using UnityEngine;
+
+public static class SelfTest
+{
+  private static int _failures;
+
+  public static int Main(string[] args)
+  {
+    string dir = args[0]; // this Tests folder (the PNGs are next to this file)
+
+    // PNG: 8-bit RGBA (a copy of the example maple's full-top.png). Expected pixels come from PIL; (x, y) counted from the top.
+    var top = Decode(Path.Combine(dir, "rgba8.png"), out int w, out int h);
+    Check(w == 27 && h == 45, $"rgba8.png size {w}x{h}");
+    CheckPixel(top, w, h, 0, 0, new Color32(1, 61, 37, 0));
+    CheckPixel(top, w, h, 7, 0, new Color32(92, 39, 1, 255));
+    CheckPixel(top, w, h, 13, 44, new Color32(150, 97, 11, 255));
+
+    // PNG: 4-bit palette with transparency (tRNS), 3x2.
+    var pal = Decode(Path.Combine(dir, "palette4.png"), out w, out h);
+    Check(w == 3 && h == 2, $"palette4.png size {w}x{h}");
+    CheckPixel(pal, w, h, 0, 0, new Color32(255, 0, 0, 255));
+    CheckPixel(pal, w, h, 2, 0, new Color32(0, 0, 255, 128));
+    CheckPixel(pal, w, h, 0, 1, new Color32(10, 20, 30, 0));
+    CheckPixel(pal, w, h, 2, 1, new Color32(0, 255, 0, 255));
+
+    // Hex colours.
+    Check(Same(TextureSources.Hex("#ffc93c"), new Color32(255, 201, 60, 255)), "Hex #ffc93c");
+    Check(Same(TextureSources.Hex("00000096"), new Color32(0, 0, 0, 150)), "Hex 00000096");
+
+    // Commands: quoted arguments stay together.
+    string[] got = null;
+    Commands.Register(new Commands.Command { Name = "t", Aliases = new[] { "tt" }, Run = ctx => got = ctx.Args });
+    Commands.Execute("/t a \"b c\"  d", (text, kind) => { });
+    Check(got != null && string.Join("|", got) == "a|b c|d", "args of /t a \"b c\"  d: " + (got == null ? "none" : string.Join("|", got)));
+
+    // Commands: replacing a command drops its old aliases.
+    Commands.Register(new Commands.Command { Name = "t", Run = ctx => { } });
+    var kinds = new List<Commands.LogKind>();
+    Commands.Execute("/tt", (text, kind) => kinds.Add(kind));
+    Check(kinds.Contains(Commands.LogKind.Error), "old alias /tt is gone after /t was replaced");
+
+    // JSON reader (pack.json): comments, trailing commas, escapes, numbers, key order.
+    var json = Parse("{ // comment\n \"a\": [1, 2.5, -3e2,], /* block */ \"s\": \"x\\\"\\u0041\\n\", \"t\": true, \"n\": null, }") as Dictionary<string, object>;
+    Check(json != null && string.Join(",", json.Keys) == "a,s,t,n", "JSON object keys in file order");
+    var a = json?["a"] as List<object>;
+    Check(a != null && a.Count == 3 && (double)a[0] == 1 && (double)a[1] == 2.5 && (double)a[2] == -300, "JSON numbers and trailing comma in a list");
+    Check(json != null && (string)json["s"] == "x\"A\n" && (bool)json["t"] && json["n"] == null, "JSON string escapes, true, null");
+
+    // JSON errors say where.
+    Check(ParseError("{\"a\": 1\n \"b\": 2}").Contains("line 2"), "JSON missing comma reported on line 2: " + ParseError("{\"a\": 1\n \"b\": 2}"));
+    Check(ParseError("{\"a\": \"open}").Contains("never ends"), "JSON unterminated text");
+    Check(ParseError("{\"a\": tru}").Contains("line 1"), "JSON bad word");
+    Check(ParseError("[1] 2").Contains("after the end"), "JSON text after the end");
+
+    // The example pack parses (it lives in the TinyT.ExampleContent repo next to this one, when present).
+    string example = Path.Combine(dir, "..", "..", "TinyT.ExampleContent", "JsonPack", "pack.json");
+    if (File.Exists(example))
+    {
+      var pack = Parse(File.ReadAllText(example)) as Dictionary<string, object>;
+      Check(pack != null && pack.ContainsKey("items"), "example pack.json parses to an object with items");
+    }
+
+    Console.WriteLine(_failures == 0 ? "All checks passed." : $"{_failures} check(s) failed.");
+    return _failures == 0 ? 0 : 1;
+  }
+
+  private static Color32[] Decode(string path, out int width, out int height)
+  {
+    MethodInfo decode = typeof(Commands).Assembly.GetType("TinyLib.Internal.PngDecoder")
+      .GetMethod("Decode", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+    object[] call = { File.ReadAllBytes(path), 0, 0 };
+    var pixels = (Color32[])decode.Invoke(null, call);
+    width = (int)call[1];
+    height = (int)call[2];
+    return pixels;
+  }
+
+  private static object Parse(string text)
+  {
+    MethodInfo parse = typeof(Commands).Assembly.GetType("TinyLib.Internal.Json").GetMethod("Parse", BindingFlags.Public | BindingFlags.Static);
+    try { return parse.Invoke(null, new object[] { text }); }
+    catch (TargetInvocationException e) { throw e.InnerException; }
+  }
+
+  /// <summary>The syntax error message for bad JSON, or "" if it parsed.</summary>
+  private static string ParseError(string text)
+  {
+    try { Parse(text); return ""; }
+    catch (FormatException e) { return e.Message; }
+  }
+
+  private static void CheckPixel(Color32[] pixels, int w, int h, int x, int yFromTop, Color32 want)
+  {
+    Color32 c = pixels[(h - 1 - yFromTop) * w + x]; // the decoder returns rows bottom-up, like Unity
+    Check(Same(c, want), $"pixel ({x},{yFromTop}) is {c} but should be {want}");
+  }
+
+  private static bool Same(Color32 a, Color32 b) => a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+
+  private static void Check(bool ok, string what)
+  {
+    if (ok) return;
+    _failures++;
+    Console.WriteLine("FAIL: " + what);
+  }
+}

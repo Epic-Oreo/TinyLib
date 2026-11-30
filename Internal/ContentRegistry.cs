@@ -64,6 +64,7 @@ namespace TinyLib.Internal
 
     private static bool _built;
     private static bool _insideOwnLoad; // stops our own Resources.LoadAll calls from re-entering the patch
+    private static bool _jsonPacksLoaded;
 
     // Values sampled from the game's own sprites (defaults are guesses used if sampling fails).
     private static float _pixelsPerUnit = 16f;
@@ -195,7 +196,7 @@ namespace TinyLib.Internal
 
     private static void LoadAllPostfix(string path, Type systemTypeInstance, ref Object[] __result)
     {
-      if (_insideOwnLoad || !HasAnyContent || path == null || systemTypeInstance == null)
+      if (_insideOwnLoad || path == null || systemTypeInstance == null)
         return;
 
       string folder = path.Trim('/', '\\');
@@ -204,6 +205,16 @@ namespace TinyLib.Internal
       bool wantsPlants = folder.Equals("Plants", StringComparison.OrdinalIgnoreCase)
                          && systemTypeInstance.IsAssignableFrom(typeof(PlantData));
       if (!wantsItems && !wantsPlants)
+        return;
+
+      // Loaded here, after every mod's OnInitializeMelon, so a C# pack keeps its id when a pack.json
+      // uses the same one (the pack.json gets the "already exists" error instead).
+      if (!_jsonPacksLoaded)
+      {
+        _jsonPacksLoaded = true;
+        JsonPacks.LoadAll();
+      }
+      if (!HasAnyContent)
         return;
 
       try

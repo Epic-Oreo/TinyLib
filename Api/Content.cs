@@ -38,6 +38,9 @@ namespace TinyLib
     /// <summary>Every item added through TinyLib that has been built so far.</summary>
     public static IReadOnlyList<Item> CustomItems => ContentRegistry.BuiltItems;
 
+    /// <summary>Every plant added through TinyLib that has been built so far.</summary>
+    public static IReadOnlyList<PlantData> CustomPlants => ContentRegistry.BuiltPlants;
+
     /// <summary>
     /// The hidden object a plant spawns to drop <paramref name="item"/>: what PlantData.output_Main,
     /// output_Extra, output_Secondary, output_Sap and output_Produce hold. Use it in ModifyPlant to

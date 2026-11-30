@@ -1,9 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using MelonLoader.Utils;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 namespace TinyLib.Internal
 {
@@ -37,7 +36,7 @@ namespace TinyLib.Internal
         {
           Load(file);
         }
-        catch (JsonException ex)
+        catch (JsonSyntaxException ex)
         {
           Diag.Error($"{file} isn't valid JSON: {ex.Message}");
         }
@@ -51,12 +50,11 @@ namespace TinyLib.Internal
     private static void Load(string file)
     {
       string folder = Path.GetDirectoryName(file);
-      // Null settings on purpose: the game ships a stripped Newtonsoft.Json (Tiny Terraces_Data/Managed,
-      // loaded instead of MelonLoader's) without JsonLoadSettings' constructor. Null still skips
-      // comments, which is all we need.
-      JObject json = JObject.Parse(File.ReadAllText(file), null);
+      // Our own reader, not Newtonsoft: see Json.cs for why.
+      var json = Json.Parse(File.ReadAllText(file)) as Dictionary<string, object>
+                 ?? throw new ArgumentException("the file must be one object { ... }.");
 
-      string id = (string)json["id"];
+      string id = Json.AsString(Json.Get(json, "id"));
       if (string.IsNullOrEmpty(id))
         id = new string(Path.GetFileName(folder).Where(char.IsLetterOrDigit).ToArray());
       string shortPath = "UserData/TinyLib/Packs/" + Path.GetFileName(folder) + "/pack.json";
@@ -93,45 +91,46 @@ namespace TinyLib.Internal
       foreach (var (obj, where) in Entries(json, "modifyItems", shortPath))
         Try(where, () =>
         {
-          string target = (string)obj["item"];
-          JObject set = obj["set"] as JObject ?? throw new ArgumentException("needs \"item\" and a \"set\" object.");
+          string target = Json.AsString(Json.Get(obj, "item"));
+          var set = Json.Get(obj, "set") as Dictionary<string, object> ?? throw new ArgumentException("needs \"item\" and a \"set\" object.");
           var fields = new JsonFields { Folder = folder, ResolveItem = s => ContentRegistry.ResolveItem(pack, s, where) };
           ContentRegistry.AddItemModification(pack, target, item => fields.Fill(item, set, where),
-                                              string.Join(", ", set.Properties().Select(p => p.Name)));
+                                              string.Join(", ", set.Keys));
         });
 
       foreach (var (obj, where) in Entries(json, "modifyPlants", shortPath))
         Try(where, () =>
         {
-          string target = (string)obj["plant"];
-          JObject set = obj["set"] as JObject ?? throw new ArgumentException("needs \"plant\" and a \"set\" object.");
+          string target = Json.AsString(Json.Get(obj, "plant"));
+          var set = Json.Get(obj, "set") as Dictionary<string, object> ?? throw new ArgumentException("needs \"plant\" and a \"set\" object.");
           var fields = new JsonFields { Folder = folder, ResolveItem = s => ContentRegistry.ResolveItem(pack, s, where) };
           ContentRegistry.AddPlantModification(pack, target, plant => fields.Fill(plant, set, where),
-                                               string.Join(", ", set.Properties().Select(p => p.Name)));
+                                               string.Join(", ", set.Keys));
         });
 
-      foreach (var prop in json.Properties())
+      foreach (string key in json.Keys)
       {
         string[] known = { "id", "items", "plants", "recipes", "modifyItems", "modifyPlants" };
-        if (!known.Contains(prop.Name, StringComparer.OrdinalIgnoreCase) && !prop.Name.StartsWith("_"))
-          Diag.Warning($"{shortPath}: unknown section '{prop.Name}' ignored. Sections: {string.Join(", ", known)}.");
+        if (!known.Contains(key, StringComparer.OrdinalIgnoreCase) && !key.StartsWith("_"))
+          Diag.Warning($"{shortPath}: unknown section '{key}' ignored. Sections: {string.Join(", ", known)}.");
       }
     }
 
-    private static System.Collections.Generic.IEnumerable<(JObject, string)> Entries(JObject json, string key, string file)
+    private static IEnumerable<(Dictionary<string, object>, string)> Entries(Dictionary<string, object> json, string key, string file)
     {
-      JToken section = json.Properties().FirstOrDefault(p => p.Name.Equals(key, StringComparison.OrdinalIgnoreCase))?.Value;
+      object section = json.FirstOrDefault(p => p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Value;
       if (section == null) yield break;
-      if (!(section is JArray array))
+      if (!(section is List<object> array))
       {
         Diag.Error($"{file}: \"{key}\" must be a list [ ... ].");
         yield break;
       }
       for (int i = 0; i < array.Count; i++)
       {
-        if (array[i] is JObject obj)
+        if (array[i] is Dictionary<string, object> obj)
         {
-          string label = (string)(obj["id"] ?? obj["output"] ?? obj["outputItemId"] ?? obj["item"] ?? obj["plant"]) ?? i.ToString();
+          string label = new[] { "id", "output", "outputItemId", "item", "plant" }
+                           .Select(k => Json.Get(obj, k) as string).FirstOrDefault(l => l != null) ?? i.ToString();
           yield return (obj, $"{file} {key}[{label}]");
         }
         else
@@ -170,7 +169,7 @@ namespace TinyLib.Internal
         "  \"modifyItems\": [ { \"item\": \"Wheat\", \"set\": { \"value\": 20 } } ],\r\n" +
         "  \"modifyPlants\": [ { \"plant\": \"p_Carrot\", \"set\": { \"growthTimeInSeconds\": 60 } } ]\r\n" +
         "}\r\n\r\n" +
-        "Problems are listed in the TinyT menu (Dev Tools > TinyLib Report) and in MelonLoader/Latest.log.\r\n");
+        "Problems are listed by /report in the in-game console (press ` to open it) and in MelonLoader/Latest.log.\r\n");
     }
   }
 }

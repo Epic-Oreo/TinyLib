@@ -19,13 +19,14 @@ namespace TinyLib
     public override void OnInitializeMelon()
     {
       TinyUI.Install(); // first, so the console catches every log line from here on
-      ContentRegistry.ApplyPatches(HarmonyInstance);
-      JsonPacks.LoadAll();
+      VersionDisplay.Add("TinyLib", Info.Version);
+      ContentRegistry.ApplyPatches(HarmonyInstance); // pack.json packs load on the game's first content load
     }
 
     public override void OnUpdate()
     {
       TinyUI.Update();
+      VersionDisplay.Update();
       if (!DevTools.AutoReloadTextures || !ContentRegistry.IsBuilt) return;
       float now = Time.unscaledTime;
 

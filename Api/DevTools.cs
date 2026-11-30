@@ -7,8 +7,8 @@ namespace TinyLib
 {
   /// <summary>
   /// Tools for making content: reload textures while the game runs, and a report of what TinyLib
-  /// loaded and what went wrong. The TinyT menu calls these (by reflection, so it doesn't need
-  /// TinyLib to run).
+  /// loaded and what went wrong. The menu's Settings window and the /reload and /report commands
+  /// call these.
   /// </summary>
   public static class DevTools
   {

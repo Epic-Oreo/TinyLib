@@ -6,6 +6,7 @@ A [MelonLoader](https://melonwiki.xyz) library mod for **Tiny Terraces** (Unity 
 - **Dev tools**: live texture reload from disk, a sprite lint, and a report (`DevTools`).
 - **In-game menu and console** that other mods extend (`TinyLib.UI`):
   - `TinyUI.RegisterWindow(new MyWindow())` (subclass `TinyWindow`), `TinyUI.AddMenuSection(...)`, `TinyUI.AddSettingsSection(...)`
+  - `VersionDisplay.Add("MyMod", "1.2.0")`: a "MyMod v 1.2.0" line in the mod-versions box in the main menu's top-left corner (TinyLib shows its own)
   - `Commands.Register(...)` for `/commands` in the console
   - Keys: `-` menu, `` ` `` console, `/` console with "/" typed
 

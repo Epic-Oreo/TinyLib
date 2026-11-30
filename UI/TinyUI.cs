@@ -195,19 +195,7 @@ namespace TinyLib.UI
         if (CurrentSkin != null) GUI.skin = CurrentSkin;
 
         foreach (var w in _windows.ToList()) // a window may register another while drawing
-        {
-          if (!IsShown(w)) continue;
-          try
-          {
-            w.Draw();
-          }
-          catch (Exception ex) when (!(ex is ExitGUIException))
-          {
-            // Type + message only: full exception text can crash this game's Mono (see Commands.Describe).
-            MelonLogger.Error($"[TinyLib] Window '{w.Title}' failed to draw: {Commands.Describe(ex)}");
-            w.Open = false;
-          }
-        }
+          if (IsShown(w)) w.Draw(); // errors are caught inside TinyWindow.Draw's window function
       }
       finally
       {

@@ -1,3 +1,5 @@
+using System;
+using MelonLoader;
 using UnityEngine;
 
 namespace TinyLib.UI
@@ -90,9 +92,19 @@ namespace TinyLib.UI
     {
       GUI.WindowFunction draw = id =>
       {
-        if (WindowChrome.TitleBar(Rect.width, HasCogButton, out bool cog)) OnCloseClicked();
-        if (cog) OnCogClicked();
-        DrawContent();
+        // Unity runs this later, in its own window pass, so the catch must be in here.
+        try
+        {
+          if (WindowChrome.TitleBar(Rect.width, HasCogButton, out bool cog)) OnCloseClicked();
+          if (cog) OnCogClicked();
+          DrawContent();
+        }
+        catch (Exception ex) when (!(ex is ExitGUIException))
+        {
+          // Type + message only: full exception text can crash this game's Mono (see Commands.Describe).
+          MelonLogger.Error($"[TinyLib] Window '{Title}' failed to draw and was closed: {Commands.Describe(ex)}");
+          OnCloseClicked(); // closes it (the main menu hides itself instead)
+        }
       };
       Rect = FitHeight ? GUILayout.Window(WindowId, Rect, draw, Title) : GUI.Window(WindowId, Rect, draw, Title);
     }

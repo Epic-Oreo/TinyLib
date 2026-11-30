@@ -141,6 +141,8 @@ Commands.Register(new Commands.Command
 - `/help` lists every command with its `Usage` and `Description`; Tab completes names.
 - Registering a name that exists replaces the old command.
 - An exception in `Run` is caught and shown as `Type: message`.
+- Lines typed without `/` go to `Commands.PlainTextHandler` (one handler, e.g. multiplayer chat). Return
+  true to take the line (it isn't echoed); false or no handler shows the "Commands start with /" hint.
 
 TinyLib's own commands: `/help`, `/clear`, `/style`, `/reload`, `/report`.
 

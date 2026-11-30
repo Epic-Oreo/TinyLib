@@ -8,7 +8,7 @@ namespace TinyLib.UI
 {
   /// <summary>
   /// A chat-style console: the log (every mod's MelonLoader messages, plus Unity errors) with a
-  /// command line under it. Lines starting with "/" run <see cref="Commands"/>. Get it from
+  /// command line under it. Lines starting with "/" run <see cref="Commands"/>; other lines go to <see cref="Commands.PlainTextHandler"/>. Get it from
   /// <see cref="TinyUI.Console"/>; <see cref="Add"/> writes a line from any thread.
   ///
   /// Keys: ` toggles it, / opens it with "/" typed. In the box: Enter runs, Up/Down go through
