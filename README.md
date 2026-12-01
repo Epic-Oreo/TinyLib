@@ -32,6 +32,34 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 | 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. [Docs](docs/multiplayer.md) |
 | 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. [Docs](docs/ui.md#version-display) |
 
+## 📥 Installing
+
+Tiny Terraces ships cut-down versions of some Unity and .NET files. MelonLoader and TinyLib need the full versions, so there are a few steps on top of a normal MelonLoader install. You only do this once.
+
+The game folder below is the one that contains `Tiny Terraces.exe`. In Steam, right-click the game and choose **Manage → Browse local files**.
+
+1. **Install MelonLoader 0.7.3.** Download the installer from [MelonLoader's releases](https://github.com/LavaGang/MelonLoader/releases), choose `Tiny Terraces.exe`, pick version **0.7.3** and click Install. Start the game once so MelonLoader creates its folders, then close it.
+
+2. **Point MelonLoader at its own .NET files.** Open `UserData/Loader.cfg` in the game folder, find these two lines under `[unityengine]` and change them to the following. Use your own game folder path:
+   ```toml
+   mono_search_path_override = 'C:\Program Files (x86)\Steam\steamapps\common\Tiny Terraces\TinyTerraces\MelonLoader\Dependencies\MonoBleedingEdgePatches'
+   mono_bleeding_edge_environment_patches = false
+   ```
+3. **Add the full Unity GUI files.** The game uses Unity **6000.3.8**. Download these two zips from the [Unity Libs Repository](https://unity.bepinex.dev/):
+   - [`libraries/6000.3.8.zip`](https://unity.bepinex.dev/libraries/6000.3.8.zip): take `UnityEngine.IMGUIModule.dll` from it.
+   - [`corlibs/6000.3.8.zip`](https://unity.bepinex.dev/corlibs/6000.3.8.zip): take `netstandard.dll` from it.
+
+   In the game's `Tiny Terraces_Data/Managed/` folder, rename the existing `UnityEngine.IMGUIModule.dll` to `UnityEngine.IMGUIModule.dll.stripped-original`. Then copy both DLLs into that folder.
+
+4. **Add the mods.** Put `TinyLib.dll` ([download it from the latest release](https://github.com/Epic-Oreo/TinyLib/releases/latest)) and any mods that use it, such as [TinyMultiplayer](https://github.com/Epic-Oreo/TinyMultiplayer) or [TinyWander](https://github.com/Epic-Oreo/TinyWander), in the game's `Mods` folder.
+
+5. **Start the game.** `MelonLoader/Latest.log` should list the mods as loaded, and pressing `` ` `` in game opens TinyLib's console.
+
+> [!NOTE]
+> A Steam update or "Verify integrity of game files" puts the game's cut-down `UnityEngine.IMGUIModule.dll` back. If the mods stop working after that, repeat step 3. If a game update changes the Unity version (it's in `MelonLoader/Latest.log`), use that version in the download links.
+
+**Uninstalling:** delete `version.dll`, `MelonLoader/`, `Mods/`, `UserData/`, `Plugins/`, `UserLibs/` and `Tiny Terraces_Data/Managed/netstandard.dll`. Then rename `UnityEngine.IMGUIModule.dll.stripped-original` back to `UnityEngine.IMGUIModule.dll`, or verify the game files in Steam.
+
 ## 🚀 Quick start
 
 Put `TinyLib.dll` in the game's `Mods` folder, reference it from your mod (see [Getting started](docs/getting-started.md)), and register everything in `OnInitializeMelon`:
