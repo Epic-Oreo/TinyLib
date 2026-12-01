@@ -9,7 +9,7 @@ namespace TinyLib.Internal
   /// <summary>
   /// Loads content packs written as JSON: UserData/TinyLib/Packs/&lt;folder&gt;/pack.json, with its PNGs
   /// next to it. Keys match the C# definition classes (CustomItemDefinition...), case-insensitive.
-  /// Comments and trailing commas are allowed. See notes.md, "JSON content packs".
+  /// Comments and trailing commas are allowed. See docs/json-packs.md and notes/notes.md, "JSON content packs".
   /// </summary>
   internal static class JsonPacks
   {

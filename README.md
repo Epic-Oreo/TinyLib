@@ -13,7 +13,7 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 ![.NET](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge&logo=dotnet)
 ![Version](https://img.shields.io/badge/version-0.1.0-e6b85c?style=for-the-badge)
 
-[Features](#-features) · [Quick start](#-quick-start) · [No-code packs](#-no-code-json-packs) · [Docs](#-docs) · [Building](#-building)
+[TinyMultiplayer](https://github.com/Epic-Oreo/TinyMultiplayer) · [TinyWander](https://github.com/Epic-Oreo/TinyWander) · [TinyUtility](https://github.com/Epic-Oreo/TinyUtility) · [TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent)
 
 </div>
 

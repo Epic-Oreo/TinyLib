@@ -9,7 +9,7 @@ namespace TinyLib
 {
   /// <summary>
   /// One mod's custom content. Create with <see cref="Content.CreatePack"/>, or put a pack.json in
-  /// UserData/TinyLib/Packs/&lt;folder&gt;/ (see notes.md, "JSON content packs").
+  /// UserData/TinyLib/Packs/&lt;folder&gt;/ (see docs/json-packs.md).
   /// </summary>
   public sealed class ContentPack
   {
