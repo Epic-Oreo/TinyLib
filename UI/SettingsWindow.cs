@@ -9,7 +9,7 @@ namespace TinyLib.UI
   /// </summary>
   internal sealed class SettingsWindow : TinyWindow
   {
-    public SettingsWindow() : base("Settings", new Rect(320, 10, 300, 0))
+    public SettingsWindow() : base("Settings", new Rect(320, 10, 380, 0))
     {
       FitHeight = true;
       ShowInMainMenu = false;
@@ -36,6 +36,10 @@ namespace TinyLib.UI
       int problems = DevTools.ProblemCount;
       if (problems > 0)
         GUILayout.Label($"TinyLib has {problems} warning(s)/error(s): /report in the console.", TinyUI.SmallLabel);
+
+      GUILayout.Space(4);
+      GUILayout.Label("Controls", TinyUI.HeaderLabel);
+      ControlsSection.Draw();
 
       foreach (var section in TinyUI.SettingsSections.ToList())
       {

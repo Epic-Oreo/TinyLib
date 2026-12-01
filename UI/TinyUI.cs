@@ -20,7 +20,7 @@ namespace TinyLib.UI
   /// TinyLib's in-game menu. Other mods extend it with windows (<see cref="RegisterWindow"/>),
   /// main-menu sections (<see cref="AddMenuSection"/>) and console commands (TinyLib.Commands).
   ///
-  /// Keys: '-' shows/hides the menu, '`' toggles the console, '/' opens the console with "/" typed.
+  /// Keys (rebindable, see TinyLib.Controls): '-' shows/hides the menu, '`' toggles the console, '/' opens the console with "/" typed.
   /// None of them (and none of the game's) fire while typing in a menu text box; check
   /// <see cref="IsTyping"/> before your own hotkeys too.
   /// </summary>
@@ -43,6 +43,9 @@ namespace TinyLib.UI
     private static MenuStyle _style = MenuStyle.Game;
     private static bool _weDisabledGameInput;
     private static bool _installed;
+    private static Control _menuKey, _consoleKey, _commandKey;
+    internal static Control ConsoleKey => _consoleKey;
+    internal static Control CommandKey => _commandKey;
 
     /// <summary>The console window (log + commands).</summary>
     public static ConsoleWindow Console { get; private set; }
@@ -156,18 +159,22 @@ namespace TinyLib.UI
       _mainMenu = RegisterWindow(new MainMenuWindow());
       Console = RegisterWindow(new ConsoleWindow());
       Settings = RegisterWindow(new SettingsWindow());
+      _menuKey = Controls.Register("TinyLib", "ToggleMenu", "Show/hide menu", KeyCode.Minus);
+      _consoleKey = Controls.Register("TinyLib", "ToggleConsole", "Console", KeyCode.BackQuote);
+      _commandKey = Controls.Register("TinyLib", "OpenCommand", "Type a command", KeyCode.Slash, KeyCode.KeypadDivide);
       MelonEvents.OnGUI.Subscribe(Draw, 100); // the higher the value, the later (on top)
     }
 
     /// <summary>Menu hotkeys. Called from TinyLibMod.OnUpdate.</summary>
     internal static void Update()
     {
-      if (!_installed || IsTyping) return;
-      if (Input.GetKeyDown(KeyCode.Minus))
+      if (!_installed) return;
+      Controls.Update(); // choosing a key in Settings
+      if (_menuKey.Pressed) // false while typing or choosing a key
         MenuVisible = !MenuVisible;
-      else if (Input.GetKeyDown(KeyCode.BackQuote))
+      else if (_consoleKey.Pressed)
         Console.Toggle();
-      else if (Input.GetKeyDown(KeyCode.Slash) || Input.GetKeyDown(KeyCode.KeypadDivide))
+      else if (_commandKey.Pressed)
         Console.OpenForCommand();
     }
 

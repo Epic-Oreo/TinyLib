@@ -38,7 +38,8 @@ namespace TinyLib.UI
       ShowInMainMenu = false; // opened from Settings, or with ` and /
     }
 
-    public override string MenuButtonLabel => "Console  ( ` or / )";
+    public override string MenuButtonLabel => TinyUI.ConsoleKey == null ? "Console"
+      : $"Console  ( {Controls.KeyName(TinyUI.ConsoleKey.Key)} or {Controls.KeyName(TinyUI.CommandKey.Key)} )";
 
     private readonly ScrollList _list = new ScrollList { FollowEnd = true };
     private readonly List<string> _history = new List<string>();
@@ -75,7 +76,7 @@ namespace TinyLib.UI
       };
 
       Commands.Register(new Commands.Command { Name = "clear", Description = "Clears the console.", Run = ctx => ClearLines() });
-      Add("Console. Commands start with /, try /help. ` toggles this window.", Commands.LogKind.Command);
+      Add($"Console. Commands start with /, try /help. {(TinyUI.ConsoleKey != null ? TinyUI.ConsoleKey.KeysText : "`")} toggles this window.", Commands.LogKind.Command);
     }
 
     private static string Prefix(string section) => string.IsNullOrEmpty(section) ? "" : $"[{section}] ";

@@ -1,20 +1,110 @@
-# TinyLib
+<div align="center">
 
-A [MelonLoader](https://melonwiki.xyz) library mod for **Tiny Terraces** (Unity 6000.3.8, Mono).
+# 🌱 TinyLib
 
-- **Custom content**: items, plants and trees (incl. producers), crafting recipes, changes to the game's own items/plants (`ModifyItem` / `ModifyPlant`), and JSON content packs in `UserData/TinyLib/Packs/<name>/pack.json`.
-- **Dev tools**: live texture reload from disk, a sprite lint, and a report (`DevTools`).
-- **In-game menu and console** that other mods extend (`TinyLib.UI`):
-  - `TinyUI.RegisterWindow(new MyWindow())` (subclass `TinyWindow`), `TinyUI.AddMenuSection(...)`, `TinyUI.AddSettingsSection(...)`
-  - `VersionDisplay.Add("MyMod", "1.2.0")`: a "MyMod v 1.2.0" line in the mod-versions box in the main menu's top-left corner (TinyLib shows its own)
-  - `Commands.Register(...)` for `/commands` in the console
-  - Keys: `-` menu, `` ` `` console, `/` console with "/" typed
+**The modding library for _Tiny Terraces_.**
+Add items, plants, trees and recipes, rebalance the game's own content, and plug into a shared in-game menu and console, without patching the game yourself.
 
-## Docs
-Developer docs are in [`docs/`](docs/README.md): getting started, content, changing game content,
-JSON packs, textures, the menu/console API, and gotchas.
+![Game](https://img.shields.io/badge/game-Tiny%20Terraces-6aa84f?style=for-the-badge)
+![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3-c27c4e?style=for-the-badge)
+![Unity](https://img.shields.io/badge/Unity-6000.3.8%20Mono-222222?style=for-the-badge&logo=unity)
+![.NET](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge&logo=dotnet)
+![Version](https://img.shields.io/badge/version-0.1.0-e6b85c?style=for-the-badge)
 
-## Building
-`msbuild TinyLib.csproj`. Game paths are in `TinyT.Shared.props` (override with `-p:GameDir=...`); builds copy `TinyLib.dll` into the game's `Mods` folder (`-p:CopyToGameMods=false` to skip).
+[Features](#-features) · [Quick start](#-quick-start) · [No-code packs](#-no-code-json-packs) · [Docs](#-docs) · [Building](#-building)
 
-Related: [TinyUtility](https://github.com/Epic-Oreo/TinyUtility) (cheats/debug tools), [TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent) (example content mod).
+</div>
+
+---
+
+## ✨ Features
+
+| | |
+|---|---|
+| 🍓 **Custom content** | Items, plants and trees (producers included) and crafting recipes for the cooking pot, keg, oven, fermentation rock and windmill. |
+| ⚖️ **Change the game's content** | `ModifyItem` / `ModifyPlant` to rebalance the game's own items and plants. |
+| 📦 **JSON content packs** | Drop a `pack.json` and some PNGs into `UserData/TinyLib/Packs/<name>/`. No C# needed. |
+| 🎨 **Dev tools** | Live texture reload from disk, a sprite lint that catches soft edges and odd canvas sizes, and `/report`. |
+| 🖥️ **In-game menu & console** | Windows, menu and settings sections, and `/commands` that every mod can extend (`TinyLib.UI`). |
+| ⌨️ **Rebindable controls** | `Controls.Register(...)` gives each mod keys the player can change in Settings → Controls, in `Controls.cfg`, or with `/controls`. |
+| 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. |
+| 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. |
+
+## 🚀 Quick start
+
+Put `TinyLib.dll` in the game's `Mods` folder, reference it from your mod (see [Getting started](docs/getting-started.md)), and register everything in `OnInitializeMelon`:
+
+```csharp
+public override void OnInitializeMelon()
+{
+  var pack = Content.CreatePack("MyMod");
+
+  pack.AddItem(new CustomItemDefinition
+  {
+    Id = "Pebble", DisplayName = "Pebble", Description = "A smooth little stone.",
+    Texture = pack.EmbeddedTexture("Assets/pebble.png"), Value = 3,
+  });
+  pack.AddRecipe(SpecialBuildingType.Windmill, "Pebble", "Wheat");
+  pack.ModifyItem("Wheat", item => item.value = 20);
+
+  Commands.Register(new Commands.Command
+  {
+    Name = "hello", Description = "Says hello.",
+    Run = ctx => ctx.Reply("Hello from MyMod!"),
+  });
+}
+```
+
+Load a farm, press `` ` `` and run `/report` to see what was built and any warnings.
+
+## 📦 No-code JSON packs
+
+```jsonc
+// UserData/TinyLib/Packs/MyPack/pack.json
+{
+  "items":   [ { "id": "Pebble", "name": "Pebble", "texture": "pebble.png", "value": 3 } ],
+  "recipes": [ { "output": "Pebble", "ingredients": ["Wheat"], "station": "Windmill", "time": 20 } ],
+  "modifyItems": [ { "item": "Wheat", "set": { "value": 20 } } ]
+}
+```
+
+Plants, trees and producers work too. See [JSON packs](docs/json-packs.md).
+
+## ⌨️ Default keys
+
+| Key | Does |
+|:---:|---|
+| `-` | Show or hide the menu |
+| `` ` `` | Open the console |
+| `/` | Open the console with `/` already typed |
+
+All of them can be rebound.
+
+## 📚 Docs
+
+| Page | What's in it |
+|---|---|
+| [Getting started](docs/getting-started.md) | Project setup and your first item |
+| [Content](docs/content.md) | Packs, ids, items, plants and trees, producers, recipes, prices |
+| [Changing game content](docs/modifying-game-content.md) | `ModifyItem` / `ModifyPlant` |
+| [JSON packs](docs/json-packs.md) | Content from a `pack.json`, no C# |
+| [Textures](docs/textures.md) | Sprite sizes, live reload, the sprite lint |
+| [Menu, windows and commands](docs/ui.md) | Windows, menu sections, settings, `/commands`, controls |
+| [Gotchas](docs/gotchas.md) | Stripped libraries, crashes, logs: read before you go far |
+
+## 🔨 Building
+
+```sh
+msbuild TinyLib.csproj
+```
+
+Game paths live in `TinyT.Shared.props`. Override them with `-p:GameDir=...`. Each build copies `TinyLib.dll` into the game's `Mods` folder; pass `-p:CopyToGameMods=false` to skip that.
+
+## 🧩 Related
+
+- **[TinyUtility](https://github.com/Epic-Oreo/TinyUtility)**: cheats and debug tools built on TinyLib's menu.
+- **[TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent)**: an example content mod (Glowberry and a Maple tree).
+
+<div align="center">
+<sub>Made for Tiny Terraces by VuVuu. TinyLib is a fan-made mod and isn't affiliated with the developer.</sub>
+</div>

@@ -241,6 +241,47 @@ namespace TinyLib
           ctx.Reply(DevTools.Report().TrimEnd());
         },
       });
+      Register(new Command
+      {
+        Name = "controls", Aliases = new[] { "keys" }, Usage = "[reload | reset <mod> <id> | <mod> <id> <key>[,<alt>]]",
+        Description = "Lists every mod's controls, re-reads " + Controls.FilePath + ", resets one, or sets one (\"/controls TinyWander Water F\").",
+        Run = ctx =>
+        {
+          string a = ctx.Arg(0);
+          if (a == null)
+          {
+            foreach (var c in Controls.List)
+              ctx.Reply($"{c.Mod} {c.Id}: {c.KeysText}   ({c.Name})");
+            if (Controls.List.Count == 0) ctx.Reply("No mod has registered controls.");
+            return;
+          }
+          if (a.Equals("reload", StringComparison.OrdinalIgnoreCase))
+          {
+            int bad = Controls.Reload();
+            ctx.Reply(bad == 0 ? "Reloaded " + Controls.FilePath + "." : $"Reloaded; {bad} control(s) have a bad key name and use their defaults (see the log).");
+            return;
+          }
+          bool reset = a.Equals("reset", StringComparison.OrdinalIgnoreCase);
+          int at = reset ? 1 : 0;
+          Control control = Controls.List.FirstOrDefault(c =>
+            c.Mod.Equals(ctx.Arg(at) ?? "", StringComparison.OrdinalIgnoreCase) && c.Id.Equals(ctx.Arg(at + 1) ?? "", StringComparison.OrdinalIgnoreCase));
+          if (control == null) { ctx.Error("No such control. /controls lists them as <mod> <id>."); return; }
+          if (reset)
+          {
+            Controls.ResetToDefault(control);
+            ctx.Reply($"{control.Mod} {control.Name}: {control.KeysText}");
+            return;
+          }
+          string keys = string.Join(",", ctx.Args.Skip(2));
+          if (keys.Length == 0 || !Controls.TryParse(keys, out UnityEngine.KeyCode key, out UnityEngine.KeyCode alt))
+          {
+            ctx.Error("Give one or two Unity key names, e.g. E, LeftShift, F7, Mouse2, or \"E, Mouse3\".");
+            return;
+          }
+          Controls.Set(control, key, alt);
+          ctx.Reply($"{control.Mod} {control.Name}: {control.KeysText}");
+        },
+      });
     }
 
   }

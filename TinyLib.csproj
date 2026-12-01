@@ -89,6 +89,9 @@
     <Compile Include="Api\CustomPlantDefinition.cs" />
     <Compile Include="Api\CustomRecipeDefinition.cs" />
     <Compile Include="Api\DevTools.cs" />
+    <Compile Include="Api\ModNet.cs" />
+    <Compile Include="Api\Controls.cs" />
+    <Compile Include="UI\ControlsSection.cs" />
     <Compile Include="Api\TextureSources.cs" />
     <Compile Include="UI\Commands.cs" />
     <Compile Include="UI\ConsoleWindow.cs" />

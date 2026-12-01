@@ -9,6 +9,17 @@ using UnityEngine;
 
 public static class SelfTest
 {
+  /// <summary>Controls.TryParse (internal) as "Key|Alt", or null when refused.</summary>
+  private static string Keys(string text)
+  {
+    var m = typeof(Controls).GetMethod("TryParse", BindingFlags.NonPublic | BindingFlags.Static);
+    var args = new object[] { text, null, null };
+    return (bool)m.Invoke(null, args) ? args[1] + "|" + args[2] : null;
+  }
+
+  private static string ControlsFormat(KeyCode key, KeyCode alt) =>
+    (string)typeof(Controls).GetMethod("Format", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { key, alt });
+
   private static int _failures;
 
   public static int Main(string[] args)
@@ -33,6 +44,17 @@ public static class SelfTest
     // Hex colours.
     Check(Same(TextureSources.Hex("#ffc93c"), new Color32(255, 201, 60, 255)), "Hex #ffc93c");
     Check(Same(TextureSources.Hex("00000096"), new Color32(0, 0, 0, 150)), "Hex 00000096");
+
+    // Controls.cfg key text: one or two Unity KeyCode names, any case; "" and "None" mean no key; junk is refused.
+    Check(Keys("E") == "E|None", "keys E: " + Keys("E"));
+    Check(Keys(" w ,  uparrow ") == "W|UpArrow", "keys 'w, uparrow' (case, spaces): " + Keys(" w ,  uparrow "));
+    Check(Keys("") == "None|None" && Keys("None") == "None|None", "empty and None mean no key");
+    Check(Keys("Banana") == null && Keys("E, F, G") == null && Keys("E,Nope") == null, "bad names and three keys refused");
+    Check(Keys(ControlsFormat(KeyCode.LeftShift, KeyCode.RightShift)) == "LeftShift|RightShift", "Format then parse round trip");
+    Check(Controls.KeyName(KeyCode.LeftShift) == "Left Shift" && Controls.KeyName(KeyCode.Alpha1) == "1" && Controls.KeyName(KeyCode.BackQuote) == "`",
+      "KeyName: " + Controls.KeyName(KeyCode.LeftShift) + ", " + Controls.KeyName(KeyCode.Alpha1) + ", " + Controls.KeyName(KeyCode.BackQuote));
+    Check(Controls.KeyName(KeyCode.KeypadDivide) == "Num /" && Controls.KeyName(KeyCode.Keypad5) == "Num 5" && Controls.KeyName(KeyCode.KeypadEnter) == "Num Enter",
+      "keypad names: " + Controls.KeyName(KeyCode.KeypadDivide) + ", " + Controls.KeyName(KeyCode.Keypad5) + ", " + Controls.KeyName(KeyCode.KeypadEnter));
 
     // Commands: quoted arguments stay together.
     string[] got = null;

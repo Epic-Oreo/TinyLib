@@ -157,18 +157,53 @@ ConsoleWindow.Add("Something happened", Commands.LogKind.Warning);
 
 `TinyUI.Console` is the window (`Open`, `Run("/command")`, `OpenForCommand()`).
 
-## Hotkeys
+## Controls (hotkeys)
 
-Skip your hotkeys while the player is typing in a menu text box:
+Register each key your mod uses with `TinyLib.Controls`, so players can change it. Every control shows up in
+**Settings → Controls** (the cog on the main menu), grouped by mod. Click a key button, then press the new
+key: Esc cancels, Backspace clears. A control has a key and an optional second key, and **Reset** puts
+both back to your defaults. A line under a control warns when another control uses the same key.
 
 ```csharp
+private static Control _boost;
+
+public override void OnInitializeMelon()
+{
+  // mod, id (stable: it's the name in the file), name players see, default key, optional second key
+  _boost = Controls.Register("MyMod", "Boost", "Boost", KeyCode.F9, KeyCode.Mouse3,
+    description: "Hold to go faster.");
+}
+
 public override void OnUpdate()
 {
-  if (TinyUI.IsTyping) return;
-  if (Input.GetKeyDown(KeyCode.F9)) DoSomething();
+  if (_boost.Pressed) StartBoost();   // went down this frame
+  if (_boost.Held) KeepBoosting();    // is down
+  if (_boost.Released) StopBoost();   // came up this frame
 }
 ```
 
-While a text box has focus, TinyLib also pauses the game's own keys and camera (through the
-game's `Manager.disableFromSearch`, the flag its own search bar uses). `-`, `` ` `` and `/` are
-TinyLib's; the game only binds F11 itself, but check for clashes with its rebindable controls.
+`Pressed`, `Held` and `Released` are false while the player types in a menu text box or is choosing a key in
+Settings, so you don't need your own `TinyUI.IsTyping` check. To show a key in your UI, use `control.KeysText`
+("W / Up Arrow") or `Controls.KeyName(control.Key)`.
+
+**The file:** `UserData/TinyLib/Controls.cfg` (MelonLoader preferences, TOML), written when the controls are
+registered and whenever one changes, with one line per control:
+
+```toml
+[TinyLib_Controls]
+TinyWander_Water = "E"
+TinyWander_WalkUp = "W, UpArrow"
+```
+
+Values are Unity `KeyCode` names (any case), one or two separated by a comma; `""` or `"None"` means no
+key. A name that isn't a key is warned about in the log, and that control uses its defaults. After editing
+the file with the game running, type `/controls reload`.
+
+**Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key>[,<alt>]`
+sets one (`/controls TinyWander Water F`); `/controls reset <mod> <id>`; `/controls reload`.
+
+The left and right mouse buttons can't be chosen in Settings (they click the menu and work the farm); other
+mouse buttons (`Mouse2`, `Mouse3`...) can. While a text box has focus, TinyLib also pauses the game's own keys
+and camera (through the game's `Manager.disableFromSearch`, the flag its own search bar uses). TinyLib's own
+controls default to `-` (menu), `` ` `` (console) and `/` (command); the game only binds F11 itself, but check
+for clashes with its rebindable controls.
