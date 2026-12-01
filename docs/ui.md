@@ -200,10 +200,34 @@ key. A name that isn't a key is warned about in the log, and that control uses i
 the file with the game running, type `/controls reload`.
 
 **Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key>[,<alt>]`
-sets one (`/controls TinyWander Water F`); `/controls reset <mod> <id>`; `/controls reload`.
+sets one (`/controls TinyWander Water K`); `/controls reset <mod> <id>`; `/controls reload`.
 
 The left and right mouse buttons can't be chosen in Settings (they click the menu and work the farm); other
 mouse buttons (`Mouse2`, `Mouse3`...) can. While a text box has focus, TinyLib also pauses the game's own keys
 and camera (through the game's `Manager.disableFromSearch`, the flag its own search bar uses). TinyLib's own
-controls default to `-` (menu), `` ` `` (console) and `/` (command); the game only binds F11 itself, but check
-for clashes with its rebindable controls.
+controls default to `-` (menu), `` ` `` (console) and `/` (command).
+
+**Pick keys the game doesn't use.** Besides Esc, Enter, F11 (fullscreen) and WASD/arrows (camera), the game
+has its own rebindable hotkeys. Their defaults:
+
+| Keys | Game action |
+|---|---|
+| `I` `L` `M` `P` `B` `X` `V` `G` `H` | inventory, little guy, shop, planting method, build, destroy, sort visibility, progress goal, hide HUD |
+| `Tab` `E` `Q` `1` `2` `3` | highlight guys, next / previous seed, quick sort 0-2 |
+| `Left Ctrl` `F` `C` `Z` `J` `R` | adjust mode, animal, sickle, axe, journal, recipe |
+
+Free letters: `K` `N` `O` `T` `U` `Y`, plus `Space`, F-keys other than F11, and the numpad. With
+[TinyUtility](https://github.com/Epic-Oreo/TinyUtility), `/gamekeys` lists the game's hotkeys as the player
+has them bound, and marks any that share a key with a mod control.
+
+## Version display
+
+Add your mod's version to the list in the top-left corner of the game's main menu:
+
+```csharp
+// In OnInitializeMelon:
+VersionDisplay.Add("My Mod", Info.Version);   // shows "My Mod v 1.0.0"
+```
+
+Call it once. Lines show in the order mods add them, below TinyLib's own, in the game's version-text
+font, and fade with the menu. They only show on the main menu, not on a farm.

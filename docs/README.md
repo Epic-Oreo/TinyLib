@@ -10,7 +10,8 @@ game and extend an in-game menu and console, without each mod patching the game 
 | [Changing game content](modifying-game-content.md) | `ModifyItem` / `ModifyPlant`: rebalancing the game's own items and plants |
 | [JSON packs](json-packs.md) | Adding content with a `pack.json` and PNGs, no C# |
 | [Textures](textures.md) | Where textures come from, sprite sizes, live reload, the sprite lint |
-| [Menu, windows and commands](ui.md) | Adding windows, menu sections, settings, `/commands` and rebindable controls |
+| [Menu, windows and commands](ui.md) | Adding windows, menu sections, settings, `/commands`, rebindable controls, the version display |
+| [Mod-to-mod messages](multiplayer.md) | `ModNet`: syncing your mod between players in a multiplayer game |
 | [Gotchas](gotchas.md) | Things about this game that will bite you (stripped libraries, crashes, logs) |
 
 ## The two halves
@@ -26,7 +27,10 @@ pack.ModifyItem("Wheat", item => item.value = 20);
 ```
 
 **UI** (namespace `TinyLib.UI`, plus `TinyLib.Commands`): `TinyUI`, `TinyWindow`, `ScrollList`,
-`Commands`, `ConsoleWindow`, and `TinyLib.Controls` for rebindable keys.
+`Commands`, `ConsoleWindow`, `VersionDisplay`, and `TinyLib.Controls` for rebindable keys.
+
+**Multiplayer** (namespace `TinyLib`): `ModNet` sends small messages to your mod in the other players'
+games, when a multiplayer mod is installed. See [Mod-to-mod messages](multiplayer.md).
 
 ```csharp
 TinyUI.AddMenuSection("My Mod", () => { if (GUILayout.Button("Do it")) DoIt(); });

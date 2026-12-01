@@ -27,8 +27,8 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 | 🎨 **Dev tools** | Live texture reload from disk, a sprite lint that catches soft edges and odd canvas sizes, and `/report`. |
 | 🖥️ **In-game menu & console** | Windows, menu and settings sections, and `/commands` that every mod can extend (`TinyLib.UI`). |
 | ⌨️ **Rebindable controls** | `Controls.Register(...)` gives each mod keys the player can change in Settings → Controls, in `Controls.cfg`, or with `/controls`. |
-| 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. |
-| 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. |
+| 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. [Docs](docs/multiplayer.md) |
+| 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. [Docs](docs/ui.md#version-display) |
 
 ## 🚀 Quick start
 
@@ -89,7 +89,8 @@ All of them can be rebound.
 | [Changing game content](docs/modifying-game-content.md) | `ModifyItem` / `ModifyPlant` |
 | [JSON packs](docs/json-packs.md) | Content from a `pack.json`, no C# |
 | [Textures](docs/textures.md) | Sprite sizes, live reload, the sprite lint |
-| [Menu, windows and commands](docs/ui.md) | Windows, menu sections, settings, `/commands`, controls |
+| [Menu, windows and commands](docs/ui.md) | Windows, menu sections, settings, `/commands`, controls, version display |
+| [Mod-to-mod messages](docs/multiplayer.md) | `ModNet`: keeping your mod in sync between players |
 | [Gotchas](docs/gotchas.md) | Stripped libraries, crashes, logs: read before you go far |
 
 ## 🔨 Building

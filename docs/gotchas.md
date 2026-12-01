@@ -16,6 +16,7 @@ Known missing pieces:
 | `ImageConversion.LoadImage` / `EncodeToPNG` | TinyLib's PNG decoder (`TextureSources.FromPng`, `EmbeddedTexture`) |
 | `ColorUtility` | `TextureSources.Hex` |
 | `UnityEngine.SystemClock` (used by IMGUI scrollbars and sliders) | `ScrollList` |
+| `GUI.DrawTexture` / `DrawTextureWithTexCoords` (their `Internal_DrawTextureArguments` is gone) | A `GUIStyle` with the texture as `normal.background`, drawn with `style.Draw(rect, false, false, false, false)` and tinted by `GUI.color` |
 | `Newtonsoft.Json.Linq.JsonLoadSettings` constructor (the game ships its own trimmed `Newtonsoft.Json.dll`) | `JObject.Parse(text, null)` |
 
 Before relying on a Unity or .NET API you haven't used in this game before, check it exists in the
@@ -40,6 +41,17 @@ catch (Exception ex)
   LoggerInstance.Error("Thing failed: " + Commands.Describe(ex));   // "Type: message <- inner..."
 }
 ```
+
+To find calls like these before they fail in game, TinyMultiplayer's `Tools/check-stripped.sh path/to/MyMod.dll`
+checks a built DLL against the game's own libraries.
+
+## Don't rebuild while the game runs
+
+Under CrossOver/Wine (Mac, Linux), nothing stops a build from overwriting a mod DLL the game has
+loaded. The running mod then breaks: every method that hasn't run yet fails with
+**"BadImageFormatException: Method has zero rva"**. The TinyT repos' `TinyT.Shared.props` refuses
+to copy into `Mods` while the game runs; quit the game and build again. If you see that error anyway,
+restart the game before debugging. (On Windows the game locks the DLL, so the copy fails instead.)
 
 ## Where errors go
 
