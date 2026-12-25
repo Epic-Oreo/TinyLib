@@ -204,18 +204,22 @@ namespace TinyLib
           Internal.Diag.Warning($"TextureSources.FromItemIcon: no item '{itemId}' with an icon; using a blank picture.");
           return Blank();
         }
-        Texture2D atlas = sprite.texture;
-        Color32[] all = ReadPixels(atlas);
-        Rect r = sprite.textureRect; // within the atlas, bottom-up like the pixels
-        int w = Mathf.RoundToInt(r.width), h = Mathf.RoundToInt(r.height), x0 = Mathf.RoundToInt(r.x), y0 = Mathf.RoundToInt(r.y);
-        var pixels = new Color32[w * h];
-        for (int y = 0; y < h; y++)
-          Array.Copy(all, (y0 + y) * atlas.width + x0, pixels, y * w, w);
-        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = sprite.name };
-        tex.SetPixels32(pixels);
-        tex.Apply();
-        return Prepare(tex);
+        return Cut(sprite, ReadPixels(sprite.texture));
       };
+    }
+
+    /// <summary>A sprite's own part of its sheet, as a new texture. <paramref name="sheet"/> is ReadPixels of sprite.texture.</summary>
+    internal static Texture2D Cut(Sprite sprite, Color32[] sheet)
+    {
+      Rect r = sprite.textureRect; // within the sheet, bottom-up like the pixels
+      int w = Mathf.RoundToInt(r.width), h = Mathf.RoundToInt(r.height), x0 = Mathf.RoundToInt(r.x), y0 = Mathf.RoundToInt(r.y);
+      var pixels = new Color32[w * h];
+      for (int y = 0; y < h; y++)
+        Array.Copy(sheet, (y0 + y) * sprite.texture.width + x0, pixels, y * w, w);
+      var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = sprite.name };
+      tex.SetPixels32(pixels);
+      tex.Apply();
+      return Prepare(tex);
     }
 
     /// <summary>

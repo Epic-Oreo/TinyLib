@@ -127,6 +127,8 @@
     <Compile Include="UI\GameSkin.cs" />
     <Compile Include="UI\GuideBookButtons.cs" />
     <Compile Include="UI\GuideBookWindow.cs" />
+    <Compile Include="UI\CropGuide.cs" />
+    <Compile Include="UI\ItemIcons.cs" />
     <Compile Include="UI\MainMenuWindow.cs" />
     <Compile Include="UI\ModsWindow.cs" />
     <Compile Include="UI\MenuCursor.cs" />

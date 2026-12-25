@@ -53,8 +53,14 @@ TinyUI.AddGuidePage("My Mod", "Growing maples",
   "Plant a sapling and water it.\n\nOnce it is grown, put a tap on it to collect sap.");
 ```
 
-Pages are grouped by mod name, in the order you add them. Text is plain: it wraps and scrolls, and
-`\n` starts a new line.
+Add the id or English name of any item as a fourth argument to show its picture on the page:
+`"Maple Syrup"`, or your own item's id.
+
+Pages are grouped by mod name, in the order you add them. Text wraps and scrolls, and `\n` starts a new
+line. A line in capitals (`HOW TO GROW`, or `KEYS (by default)`) becomes a heading, and `- ` a bullet.
+
+You don't need a page for your crops' numbers: **All crops** in the Guide Book lists every plant that
+has a seed, with prices, times and yields, straight from the game's data and your mod's.
 
 ## A window
 

@@ -124,20 +124,26 @@ namespace TinyLib.UI
 
     internal static TinyWindow Guide { get; private set; }
 
-    internal static readonly List<(string Mod, string Title, string Text)> GuidePages = new List<(string Mod, string Title, string Text)>();
+    internal static readonly List<GuidePage> GuidePages = new List<GuidePage>();
 
     /// <summary>
     /// Adds a page to the Guide Book (buttons on the title screen, the Esc pause menu and TinyLib's menu), where players read how your mod
     /// works. Pages are listed under <paramref name="mod"/>, in the order you add them. Long text
-    /// wraps and scrolls; use "\n" for line breaks.
+    /// wraps and scrolls; use "\n" for line breaks. A line in capitals becomes a heading.
     /// <code>TinyUI.AddGuidePage("My Mod", "Growing maples", "Plant a sapling, then...");</code>
     /// </summary>
-    public static void AddGuidePage(string mod, string title, string text)
+    public static void AddGuidePage(string mod, string title, string text) => AddGuidePage(mod, title, text, null);
+
+    /// <summary>
+    /// Same, with a picture: <paramref name="iconItem"/> is the id or English name of any item, the game's or a mod's.
+    /// <code>TinyUI.AddGuidePage("My Mod", "Growing maples", "Plant a sapling, then...", "Maple Syrup");</code>
+    /// </summary>
+    public static void AddGuidePage(string mod, string title, string text, string iconItem)
     {
       if (string.IsNullOrEmpty(mod)) throw new ArgumentException("A guide page needs a mod name.", nameof(mod));
       if (string.IsNullOrEmpty(title)) throw new ArgumentException("A guide page needs a title.", nameof(title));
       if (string.IsNullOrEmpty(text)) throw new ArgumentException($"Guide page '{title}' needs text.", nameof(text));
-      GuidePages.Add((mod, title, text));
+      GuidePages.Add(new GuidePage { Mod = mod, Title = title, Text = text, Icon = iconItem });
     }
 
     internal static IEnumerable<(string Title, Action Draw, int Order)> SettingsSections =>
@@ -193,12 +199,12 @@ namespace TinyLib.UI
         "The menu has a button for each window your mods add, and this guide book.\n\n" +
         "By default, - shows or hides the menu, ` opens the console and / starts a command. " +
         "Type /help in the console to list every command.\n\n" +
-        "The C button at the top left of the menu opens Settings, where you can change the menu style and any mod's keys.");
+        "The C button at the top left of the menu opens Settings, where you can change the menu style and any mod's keys.", "Gears");
       AddGuidePage("TinyLib", "Mods and content packs",
         "The Mods button, on the title screen and in Settings, lists every mod you have and what it adds.\n\n" +
         "Some mods are just a folder with a pack.json and pictures. Put that folder in UserData/TinyLib/Packs, inside the game's folder, and restart the game.\n\n" +
         "If something is missing, type /report in the console to see any problems.\n\n" +
-        "Take care when removing a mod: items and plants it added can disappear from your farm. Copy your save first.");
+        "Take care when removing a mod: items and plants it added can disappear from your farm. Copy your save first.", "Compost Great");
       MelonEvents.OnGUI.Subscribe(Draw, 100); // the higher the value, the later (on top)
     }
 

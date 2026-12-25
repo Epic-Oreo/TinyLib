@@ -108,6 +108,7 @@ public static class SelfTest
     Check(animalsBack == animalsJson, "animal save round trip:\n" + animalsBack);
 
     SaveFilesChecks();
+    GuideChecks();
 
     // pack.json "extras": a list of objects with aliases becomes List<RecipeOutput> (the recipe class itself needs the game's DLL).
     var fields = Activator.CreateInstance(typeof(Commands).Assembly.GetType("TinyLib.Internal.JsonFields"));
@@ -126,6 +127,44 @@ public static class SelfTest
 
     Console.WriteLine(_failures == 0 ? "All checks passed." : $"{_failures} check(s) failed.");
     return _failures == 0 ? 0 : 1;
+  }
+
+  /// <summary>The Guide Book's crop numbers and text.</summary>
+  private static void GuideChecks()
+  {
+    Assembly lib = typeof(Commands).Assembly;
+    Func<string, string, object[], object> Call = (type, name, a) =>
+      lib.GetType("TinyLib.UI." + type).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, a);
+    Action<string, object, object[]> Crop = (name, want, a) =>
+    {
+      object got = Call("CropGuide", name, a);
+      Check(want.Equals(got), "crop guide " + name + "(" + string.Join(", ", a) + ") is " + got + " but should be " + want);
+    };
+    Crop("CropName", "Wheat", new object[] { "Wheat Seed", false });
+    Crop("CropName", "Sunflower", new object[] { "Sunflower Seeds", false });
+    Crop("CropName", "Apple Tree", new object[] { "Apple Sapling", true });
+    Crop("CropName", "Maple Tree", new object[] { "Maple Tree Sapling", true });
+    Crop("Time", "45s", new object[] { 45f });
+    Crop("Time", "2m", new object[] { 120f });
+    Crop("Time", "5m 40s", new object[] { 340f });
+    Crop("Range", "1", new object[] { 1, 1 });
+    Crop("Range", "0 to 1", new object[] { 0, 1 });
+    Crop("Harvests", 4, new object[] { false, 0, 3 });
+    Crop("Harvests", 2, new object[] { true, 2, 1 });
+    Crop("Harvests", 1, new object[] { true, 1, 3 });
+
+    // Waterings, against the game's own steps: watering adds 1, and passing count/(n+1) dries it and adds 1.
+    for (int n = 1; n <= 6; n++)
+    {
+      int count = 1, waterings = 1;
+      for (int step = 1; step < 1000; step++)
+        if (step * (n + 1) > 1000 * count) { count += 2; waterings++; }
+      Crop("Waterings", waterings, new object[] { n });
+    }
+
+    var parts = (IList)Call("GuidePage", "SplitHeadings", new object[] { "Intro.\n\nKEYS (by default)\n- T: water\n- WASD: walk\n\n1. Go" });
+    Check(string.Join("|", parts.Cast<object>()) == "(False, Intro.)|(True, KEYS (by default))|(False, \u2022 T: water\n\u2022 WASD: walk\n\n1. Go)",
+          "guide headings: " + string.Join("|", parts.Cast<object>()));
   }
 
   /// <summary>SaveFiles: whole-file writes, and captured files written only after the game wrote that same save.</summary>
