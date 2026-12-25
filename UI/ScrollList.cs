@@ -29,6 +29,12 @@ namespace TinyLib.UI
     /// </summary>
     public bool FollowEnd { get; set; }
 
+    /// <summary>How far down the content is scrolled (may be past the end until Unity clamps it).</summary>
+    public float ScrollY => _position.y;
+
+    /// <summary>The visible height, from the last repaint (0 before the first).</summary>
+    public float ViewHeight => _viewHeight;
+
     public void Begin()
     {
       GUILayout.BeginHorizontal();

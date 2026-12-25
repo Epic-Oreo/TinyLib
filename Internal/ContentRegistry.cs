@@ -137,7 +137,8 @@ namespace TinyLib.Internal
     {
       bool taken = ItemEntries.Any(e => e.FullId.Equals(fullId, StringComparison.OrdinalIgnoreCase))
                    || PlantEntries.Any(p => fullId.Equals(p.SeedId, StringComparison.OrdinalIgnoreCase)
-                                            || fullId.Equals(p.CropId, StringComparison.OrdinalIgnoreCase));
+                                            || fullId.Equals(p.CropId, StringComparison.OrdinalIgnoreCase))
+                   || MachineEntries.Any(m => m.FullId.Equals(fullId, StringComparison.OrdinalIgnoreCase));
       if (taken)
         throw new ArgumentException($"Item id '{fullId}' is already registered.");
     }
@@ -171,6 +172,7 @@ namespace TinyLib.Internal
 
     public static void ApplyPatches(HarmonyLib.Harmony harmony)
     {
+      _harmony = harmony; // custom machines patch more later, only if any are registered
       try
       {
         var loadAll = AccessTools.Method(typeof(ResourcesAPI), "LoadAll", new[] { typeof(string), typeof(Type) });
@@ -192,6 +194,20 @@ namespace TinyLib.Internal
       {
         Diag.Error("Failed to patch LanguageHandler.ReadTextFile — custom names will be blank: " + ex);
       }
+
+      PatchAnimals(harmony);
+
+      try
+      {
+        ApplyCosmeticPatches(harmony);
+        var postStart = AccessTools.Method(typeof(Manager), nameof(Manager.PostStartStuff));
+        harmony.Patch(postStart, prefix: new HarmonyMethod(typeof(ContentRegistry), nameof(PostStartStuffPrefix)));
+        Diag.Msg("Patched Manager.PostStartStuff");
+      }
+      catch (Exception ex)
+      {
+        Diag.Error("Failed to patch Manager.PostStartStuff — shop unlocks won't work: " + ex.Message);
+      }
     }
 
     private static void LoadAllPostfix(string path, Type systemTypeInstance, ref Object[] __result)
@@ -204,7 +220,11 @@ namespace TinyLib.Internal
                         && systemTypeInstance.IsAssignableFrom(typeof(Item));
       bool wantsPlants = folder.Equals("Plants", StringComparison.OrdinalIgnoreCase)
                          && systemTypeInstance.IsAssignableFrom(typeof(PlantData));
-      if (!wantsItems && !wantsPlants)
+      bool wantsBuildings = folder.Equals("Buildings", StringComparison.OrdinalIgnoreCase)
+                            && systemTypeInstance.IsAssignableFrom(typeof(BuildingData));
+      bool wantsCosmetics = folder.Equals("Cosmetics", StringComparison.OrdinalIgnoreCase)
+                            && systemTypeInstance.IsAssignableFrom(typeof(CosmeticData));
+      if (!wantsItems && !wantsPlants && !wantsBuildings && !wantsCosmetics)
         return;
 
       // Loaded here, after every mod's OnInitializeMelon, so a C# pack keeps its id when a pack.json
@@ -221,9 +241,13 @@ namespace TinyLib.Internal
       {
         EnsureBuilt();
 
-        IEnumerable<Object> extra = wantsItems ? _builtItems.Cast<Object>() : _builtPlants.Cast<Object>();
+        IEnumerable<Object> extra = wantsItems ? _builtItems.Cast<Object>()
+                                    : wantsPlants ? _builtPlants.Cast<Object>()
+                                    : wantsCosmetics ? _builtHats.Cast<Object>()
+                                    : _builtMachines.Cast<Object>();
         var original = __result ?? new Object[0];
-        var toAdd = extra.Where(o => o != null && !original.Contains(o)).ToArray();
+        var have = new HashSet<Object>(original);
+        var toAdd = extra.Where(o => o != null && !have.Contains(o)).ToArray();
         if (toAdd.Length > 0)
           __result = original.Concat(toAdd).ToArray();
       }
@@ -234,13 +258,14 @@ namespace TinyLib.Internal
     }
 
     private static bool HasAnyContent =>
-      ItemEntries.Count > 0 || PlantEntries.Count > 0 || RecipeEntries.Count > 0 || ModEntries.Count > 0;
+      ItemEntries.Count > 0 || PlantEntries.Count > 0 || RecipeEntries.Count > 0 || ModEntries.Count > 0 || ShopEntries.Count > 0 || MachineEntries.Count > 0 || AnimalEntries.Count > 0;
 
     private static void ReadTextFilePostfix(LanguageHandler __instance)
     {
       try
       {
         AddTranslations(__instance);
+        AddAnimalTranslations(__instance);
       }
       catch (Exception ex)
       {
@@ -254,7 +279,8 @@ namespace TinyLib.Internal
 
     private static void EnsureBuilt()
     {
-      if (_built && _builtItems.All(i => i != null) && _builtPlants.All(p => p != null) && Templates.Values.All(t => t != null))
+      if (_built && _builtItems.All(i => i != null) && _builtPlants.All(p => p != null) && Templates.Values.All(t => t != null)
+          && _builtMachines.All(m => m != null && m.prefabBuildingObject != null))
         return;
 
       if (_built)
@@ -283,6 +309,7 @@ namespace TinyLib.Internal
           item.usableColor = d.UsableColor;
           item.usableForVinegar = d.UsableForVinegar;
           Register(item);
+          if (d.HatTexture != null) BuildHat(entry.FullId, d, item);
           Diag.Msg($"Built item '{d.DisplayName}' ({entry.FullId})");
         }
         catch (Exception ex)
@@ -305,8 +332,11 @@ namespace TinyLib.Internal
       }
 
       ApplyModifications(); // before recipes, so recipe values see the changed prices
-      BuildRecipes();
+      var stations = RecipeEntries.Count > 0 || MachineEntries.Count > 0 ? FindCraftingStations() : null;
+      BuildMachines(stations); // before recipes, which can name a machine
+      BuildRecipes(stations);
       RefreshDependentValues();
+      PriceFromItems(); // after every other price, which they copy
       SpriteSlots.Lint(_treeParts);
 
       // If the language file was read before we were built, add the names now.
@@ -446,15 +476,16 @@ namespace TinyLib.Internal
     /// recipes from SaveManager.allLoadedItemsFromResources the first time they need them, which is
     /// after this runs, so nothing else needs refreshing.
     /// </summary>
-    private static void BuildRecipes()
+    private static void BuildRecipes(Dictionary<SpecialBuildingType, BuildingData> stations)
     {
       foreach (var pair in _addedRecipes)
         pair.Key?.recipes?.Remove(pair.Value);
       _addedRecipes.Clear();
+      RecipeExtras.Clear();
+      RecipeYields.Clear();
 
       if (RecipeEntries.Count == 0) return;
 
-      Dictionary<SpecialBuildingType, BuildingData> stations = FindCraftingStations();
       var customItems = new HashSet<Item>(_builtItems);
 
       foreach (var entry in RecipeEntries)
@@ -469,7 +500,22 @@ namespace TinyLib.Internal
             Diag.Error($"Skipped recipe {def}: an item was not found.");
             continue;
           }
-          if (!stations.TryGetValue(def.Station, out BuildingData building))
+          BuildingData building;
+          if (!string.IsNullOrEmpty(def.Machine))
+          {
+            building = FindMachine(entry.Pack, def.Machine);
+            if (building == null)
+            {
+              Diag.Error($"Skipped recipe {def}: no custom machine '{def.Machine}'.");
+              continue;
+            }
+            if (ClassMachines.ContainsKey(building))
+            {
+              Diag.Error($"Skipped recipe {def}: '{def.Machine}' has its own class, so it doesn't use recipes.");
+              continue;
+            }
+          }
+          else if (!stations.TryGetValue(def.Station, out building))
           {
             Diag.Error($"Skipped recipe {def}: couldn't find the game's {def.Station} building.");
             continue;
@@ -489,11 +535,12 @@ namespace TinyLib.Internal
           };
           output.recipes.Add(recipe);
           _addedRecipes.Add(new KeyValuePair<Item, Item.CraftingRecipe>(output, recipe));
+          AddRecipeExtras(entry.Pack, def, recipe, output);
 
           // The game marks crafted products this way (recipe book hints, value from ingredients).
           if (customItems.Contains(output)) output.forCrafting = true;
 
-          Diag.Msg($"Added recipe {string.Join(" + ", ingredients.Select(i => i.itemName))} -> {output.itemName} ({def.Station}, {def.ProductionTimeInSeconds}s)");
+          Diag.Msg($"Added recipe {string.Join(" + ", ingredients.Select(i => i.itemName))} -> {output.itemName} ({building.name}, {def.ProductionTimeInSeconds}s)");
         }
         catch (Exception ex)
         {
@@ -516,6 +563,9 @@ namespace TinyLib.Internal
         item.UpdateSetValue();
         Diag.Msg($"'{item.itemName}' value from ingredients: {item.itemSetValue}");
       }
+
+      PriceFromFirstRecipe();
+      if (RecipeExtras.Count > 0) PatchHarvest();
     }
 
     /// <summary>
@@ -769,7 +819,7 @@ namespace TinyLib.Internal
 
     private static void AddTranslations(LanguageHandler handler)
     {
-      if (handler == null || (ItemEntries.Count == 0 && PlantEntries.Count == 0)) return;
+      if (handler == null || (ItemEntries.Count == 0 && PlantEntries.Count == 0 && MachineEntries.Count == 0)) return;
 
       var dict = Traverse.Create(handler).Field("translations").GetValue<Dictionary<string, string>>();
       if (dict == null) return;
@@ -806,6 +856,8 @@ namespace TinyLib.Internal
       // Crop names: LanguageHandler.GetCropNameID uses "item." + the plant name after '_'.
       foreach (var p in PlantEntries)
         names["item." + p.Def.Id.ToLower()] = p.Def.DisplayName;
+      foreach (var pair in MachineTranslations())
+        names[pair.Key] = pair.Value;
 
       var languages = Enum.GetValues(typeof(LanguageType)).Cast<LanguageType>().Where(l => l != LanguageType.Null).ToArray();
       foreach (var pair in names)

@@ -50,6 +50,9 @@ namespace TinyLib.UI
     /// <summary>The console window (log + commands).</summary>
     public static ConsoleWindow Console { get; private set; }
 
+    /// <summary>The list of loaded mods (also on the title screen's "Mods" button).</summary>
+    public static TinyWindow Mods { get; private set; }
+
     /// <summary>The Settings window (the cog on the main menu).</summary>
     public static TinyWindow Settings { get; private set; }
 
@@ -103,6 +106,7 @@ namespace TinyLib.UI
     {
       if (draw == null) throw new ArgumentNullException(nameof(draw));
       _sections.Add(new Section { Title = title, Draw = draw, Order = order, Index = _sections.Count });
+      _sections.Sort(BySection); // here, not on every OnGUI event
     }
 
     /// <summary>
@@ -113,13 +117,34 @@ namespace TinyLib.UI
     {
       if (draw == null) throw new ArgumentNullException(nameof(draw));
       _settingsSections.Add(new Section { Title = title, Draw = draw, Order = order, Index = _settingsSections.Count });
+      _settingsSections.Sort(BySection);
+    }
+
+    private static int BySection(Section a, Section b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : a.Index.CompareTo(b.Index);
+
+    internal static TinyWindow Guide { get; private set; }
+
+    internal static readonly List<(string Mod, string Title, string Text)> GuidePages = new List<(string Mod, string Title, string Text)>();
+
+    /// <summary>
+    /// Adds a page to the Guide Book (buttons on the title screen, the Esc pause menu and TinyLib's menu), where players read how your mod
+    /// works. Pages are listed under <paramref name="mod"/>, in the order you add them. Long text
+    /// wraps and scrolls; use "\n" for line breaks.
+    /// <code>TinyUI.AddGuidePage("My Mod", "Growing maples", "Plant a sapling, then...");</code>
+    /// </summary>
+    public static void AddGuidePage(string mod, string title, string text)
+    {
+      if (string.IsNullOrEmpty(mod)) throw new ArgumentException("A guide page needs a mod name.", nameof(mod));
+      if (string.IsNullOrEmpty(title)) throw new ArgumentException("A guide page needs a title.", nameof(title));
+      if (string.IsNullOrEmpty(text)) throw new ArgumentException($"Guide page '{title}' needs text.", nameof(text));
+      GuidePages.Add((mod, title, text));
     }
 
     internal static IEnumerable<(string Title, Action Draw, int Order)> SettingsSections =>
-      _settingsSections.OrderBy(s => s.Order).ThenBy(s => s.Index).Select(s => (s.Title, s.Draw, s.Order));
+      _settingsSections.Select(s => (s.Title, s.Draw, s.Order));
 
     internal static IEnumerable<(string Title, Action Draw, int Order)> Sections =>
-      _sections.OrderBy(s => s.Order).ThenBy(s => s.Index).Select(s => (s.Title, s.Draw, s.Order));
+      _sections.Select(s => (s.Title, s.Draw, s.Order));
 
     // ============================================================================================
     // Shared label styles (rebuilt per skin)
@@ -159,9 +184,16 @@ namespace TinyLib.UI
       _mainMenu = RegisterWindow(new MainMenuWindow());
       Console = RegisterWindow(new ConsoleWindow());
       Settings = RegisterWindow(new SettingsWindow());
+      Mods = RegisterWindow(new ModsWindow());
       _menuKey = Controls.Register("TinyLib", "ToggleMenu", "Show/hide menu", KeyCode.Minus);
       _consoleKey = Controls.Register("TinyLib", "ToggleConsole", "Console", KeyCode.BackQuote);
       _commandKey = Controls.Register("TinyLib", "OpenCommand", "Type a command", KeyCode.Slash, KeyCode.KeypadDivide);
+      Guide = RegisterWindow(new GuideBookWindow());
+      AddGuidePage("TinyLib", "Menu and console",
+        "The menu has a button for each window your mods add, and this guide book.\n\n" +
+        "By default, - shows or hides the menu, ` opens the console and / starts a command. " +
+        "Type /help in the console to list every command.\n\n" +
+        "The C button at the top left of the menu opens Settings, where you can change the menu style and any mod's keys.");
       MelonEvents.OnGUI.Subscribe(Draw, 100); // the higher the value, the later (on top)
     }
 
@@ -169,6 +201,7 @@ namespace TinyLib.UI
     internal static void Update()
     {
       if (!_installed) return;
+      GuideBookButtons.Update();
       Controls.Update(); // choosing a key in Settings
       if (_menuKey.Pressed) // false while typing or choosing a key
         MenuVisible = !MenuVisible;
@@ -183,6 +216,14 @@ namespace TinyLib.UI
 
     private static void Draw()
     {
+      // Escape leaves any of our text boxes (the console's own handler sees it first), so hotkeys work again.
+      Event ev = Event.current;
+      if (ev != null && ev.type == EventType.KeyDown && ev.keyCode == KeyCode.Escape && IsTyping)
+      {
+        GUI.FocusControl(null);
+        GUIUtility.keyboardControl = 0;
+        ev.Use();
+      }
       bool any = false;
       foreach (var w in _windows)
         if (IsShown(w)) { any = true; break; }
@@ -201,8 +242,8 @@ namespace TinyLib.UI
                     : null;
         if (CurrentSkin != null) GUI.skin = CurrentSkin;
 
-        foreach (var w in _windows.ToList()) // a window may register another while drawing
-          if (IsShown(w)) w.Draw(); // errors are caught inside TinyWindow.Draw's window function
+        for (int i = 0; i < _windows.Count; i++) // by index: a window may register another while drawing
+          if (IsShown(_windows[i])) _windows[i].Draw(); // errors are caught inside TinyWindow.Draw's window function
       }
       finally
       {

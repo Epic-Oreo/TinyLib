@@ -22,6 +22,19 @@ namespace TinyLib.Internal
   /// </summary>
   internal static class Json
   {
+    /// <summary>A JSON string literal for <paramref name="s"/>.</summary>
+    public static string Quote(string s)
+    {
+      var sb = new StringBuilder("\"");
+      foreach (char c in s ?? "")
+      {
+        if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+        else if (c < ' ') sb.Append($"\\u{(int)c:x4}");
+        else sb.Append(c);
+      }
+      return sb.Append('"').ToString();
+    }
+
     public static object Parse(string text)
     {
       var p = new Parser(text ?? "");

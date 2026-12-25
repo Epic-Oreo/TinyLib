@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using TinyLib;
 using UnityEngine;
@@ -56,6 +57,14 @@ public static class SelfTest
     Check(Controls.KeyName(KeyCode.KeypadDivide) == "Num /" && Controls.KeyName(KeyCode.Keypad5) == "Num 5" && Controls.KeyName(KeyCode.KeypadEnter) == "Num Enter",
       "keypad names: " + Controls.KeyName(KeyCode.KeypadDivide) + ", " + Controls.KeyName(KeyCode.Keypad5) + ", " + Controls.KeyName(KeyCode.KeypadEnter));
 
+    // Machine saves: values survive the .tinylib file's quoting and parsing.
+    var save = new MachineSave();
+    save.Set("n", 7); save.Set("f", 0.1f); save.Set("b", true); save.Set("s", "a \"q\" \\ \n");
+    var saveText = save.ToJson();
+    var back = MachineSave.FromJson(saveText);
+    Check(back.GetInt("n") == 7 && back.GetFloat("f") == 0.1f && back.GetBool("b") && back.GetString("s") == "a \"q\" \\ \n" && back.GetInt("missing", -1) == -1,
+      "machine save round trip: " + saveText);
+
     // Commands: quoted arguments stay together.
     string[] got = null;
     Commands.Register(new Commands.Command { Name = "t", Aliases = new[] { "tt" }, Run = ctx => got = ctx.Args });
@@ -80,6 +89,23 @@ public static class SelfTest
     Check(ParseError("{\"a\": \"open}").Contains("never ends"), "JSON unterminated text");
     Check(ParseError("{\"a\": tru}").Contains("line 1"), "JSON bad word");
     Check(ParseError("[1] 2").Contains("after the end"), "JSON text after the end");
+
+    // Custom animal save file: read then write gives the same text (JsonUtility had dropped the lists).
+    var saveType = typeof(Commands).Assembly.GetType("TinyLib.Internal.AnimalSaveFile");
+    const string animalsJson = "{\n  \"seed\": \"-1040825561\",\n  \"animals\": [\n" +
+      "    {\"type\": \"tinyextras.sheep\", \"name\": \"Dolly \\\"D\\\"\", \"x\": 1.5, \"y\": -2.25, \"z\": 0, \"growth\": 3, \"hunger\": 0.1},\n" +
+      "    {\"type\": \"tinyextras.sheep\", \"name\": \"B\", \"x\": 0, \"y\": 0, \"z\": 0, \"growth\": 0, \"hunger\": 1}\n" +
+      "  ],\n  \"deliveries\": [\n    {\"type\": \"tinyextras.sheep\", \"timeRemaining\": 250.5}\n  ]\n}\n";
+    object animalFile = saveType.GetMethod("Read", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { animalsJson });
+    string animalsBack = (string)saveType.GetMethod("Write", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(animalFile, null);
+    Check(animalsBack == animalsJson, "animal save round trip:\n" + animalsBack);
+
+    // pack.json "extras": a list of objects with aliases becomes List<RecipeOutput> (the recipe class itself needs the game's DLL).
+    var fields = Activator.CreateInstance(typeof(Commands).Assembly.GetType("TinyLib.Internal.JsonFields"));
+    var extras = fields.GetType().GetMethod("Convert").Invoke(fields, new object[] {
+      Parse("[{\"item\": \"MapleSyrup\", \"chance\": 0.25}, {\"itemId\": \"Seed\", \"count\": 3}]"), typeof(List<RecipeOutput>), "test" }) as List<RecipeOutput>;
+    Check(extras != null && extras.Count == 2 && extras[0].ItemId == "MapleSyrup" && extras[0].Chance == 0.25f && extras[0].Count == 1
+          && extras[1].ItemId == "Seed" && extras[1].Count == 3 && extras[1].Chance == 1f, "JSON extras list");
 
     // The example pack parses (it lives in the TinyT.ExampleContent repo next to this one, when present).
     string example = Path.Combine(dir, "..", "..", "TinyT.ExampleContent", "JsonPack", "pack.json");

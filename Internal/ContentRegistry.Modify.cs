@@ -134,6 +134,25 @@ namespace TinyLib.Internal
       }
     }
 
+    /// <summary>CustomItemDefinition.ValueFromItem: another item's sell value x a multiplier, through the game's own itemToSetValueFrom.</summary>
+    private static void PriceFromItems()
+    {
+      foreach (var entry in ItemEntries)
+      {
+        var def = entry.Def;
+        if (string.IsNullOrEmpty(def.ValueFromItem)) continue;
+        Item item = FindItem(entry.FullId);
+        Item from = ResolveItem(entry.Pack, def.ValueFromItem, $"the price of '{entry.FullId}'");
+        if (item == null || from == null) continue;
+        int baseValue = from.setValueViaItem ? from.itemSetValue : from.value; // what Manager.SellItem pays
+        item.setValueViaItem = true;
+        item.itemToSetValueFrom = from;
+        item.itemValueMultiplier = def.ValueMultiplier;
+        item.itemSetValue = (int)Math.Round(baseValue * def.ValueMultiplier, MidpointRounding.AwayFromZero);
+        Diag.Msg($"'{item.itemName}' value {item.itemSetValue} ({from.itemName} {baseValue} x {def.ValueMultiplier})");
+      }
+    }
+
     private static bool DependsOn(Item item, HashSet<Item> roots, HashSet<Item> visited)
     {
       if (item == null || !visited.Add(item)) return false;

@@ -188,6 +188,85 @@ namespace TinyLib
     }
 
     /// <summary>
+    /// A copy of an item's icon (the game's or a mod's), by item id, e.g. a game item's GUID Id or
+    /// "mypack.myitem". For icons made from the game's art, like an item with a badge drawn on
+    /// (<see cref="Overlay"/>). Items are only known once the content is built, which is when
+    /// TinyLib calls this. Unknown items give a blank texture and a warning.
+    /// </summary>
+    public static Func<Texture2D> FromItemIcon(string itemId)
+    {
+      return () =>
+      {
+        Item item = Content.FindItem(itemId);
+        Sprite sprite = item == null ? null : (item.displaySpriteUI != null ? item.displaySpriteUI : item.displaySprite);
+        if (sprite == null || sprite.texture == null)
+        {
+          Internal.Diag.Warning($"TextureSources.FromItemIcon: no item '{itemId}' with an icon; using a blank picture.");
+          return Blank();
+        }
+        Texture2D atlas = sprite.texture;
+        Color32[] all = ReadPixels(atlas);
+        Rect r = sprite.textureRect; // within the atlas, bottom-up like the pixels
+        int w = Mathf.RoundToInt(r.width), h = Mathf.RoundToInt(r.height), x0 = Mathf.RoundToInt(r.x), y0 = Mathf.RoundToInt(r.y);
+        var pixels = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+          Array.Copy(all, (y0 + y) * atlas.width + x0, pixels, y * w, w);
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = sprite.name };
+        tex.SetPixels32(pixels);
+        tex.Apply();
+        return Prepare(tex);
+      };
+    }
+
+    /// <summary>
+    /// <paramref name="over"/> drawn on top of <paramref name="under"/> (alpha blended), both lined up at
+    /// their bottom-left corner; the result is <paramref name="under"/>'s size. E.g. a star badge
+    /// on an item icon: Overlay(FromItemIcon(id), FromEmbedded(asm, "star.png")).
+    /// </summary>
+    public static Func<Texture2D> Overlay(Func<Texture2D> under, Func<Texture2D> over)
+    {
+      return () =>
+      {
+        Texture2D a = under(), b = over();
+        Color32[] pa = ReadPixels(a), pb = ReadPixels(b);
+        for (int y = 0; y < Math.Min(a.height, b.height); y++)
+        for (int x = 0; x < Math.Min(a.width, b.width); x++)
+        {
+          Color32 top = pb[y * b.width + x];
+          if (top.a == 0) continue;
+          int i = y * a.width + x;
+          Color32 bottom = pa[i];
+          float t = top.a / 255f;
+          pa[i] = new Color32((byte)(bottom.r + (top.r - bottom.r) * t), (byte)(bottom.g + (top.g - bottom.g) * t),
+                              (byte)(bottom.b + (top.b - bottom.b) * t), (byte)Math.Max(bottom.a, top.a));
+        }
+        var tex = new Texture2D(a.width, a.height, TextureFormat.RGBA32, false) { name = a.name };
+        tex.SetPixels32(pa);
+        tex.Apply();
+        return Prepare(tex);
+      };
+    }
+
+    /// <summary>
+    /// <paramref name="source"/> with every pixel's colour multiplied by <paramref name="tint"/> (alpha
+    /// kept), e.g. a darker, browner copy of a game icon as a placeholder for a smoked version.
+    /// </summary>
+    public static Func<Texture2D> Tint(Func<Texture2D> source, Color tint)
+    {
+      return () =>
+      {
+        Texture2D a = source();
+        Color32[] p = ReadPixels(a);
+        for (int i = 0; i < p.Length; i++)
+          p[i] = new Color32((byte)(p[i].r * tint.r), (byte)(p[i].g * tint.g), (byte)(p[i].b * tint.b), p[i].a);
+        var tex = new Texture2D(a.width, a.height, TextureFormat.RGBA32, false) { name = a.name };
+        tex.SetPixels32(p);
+        tex.Apply();
+        return Prepare(tex);
+      };
+    }
+
+    /// <summary>
     /// All pixels of any texture (bottom row first), including the game's own: those usually
     /// aren't CPU-readable, so they are drawn into a RenderTexture and read back from there.
     /// Use it to copy game sprites (see TinyLib.UI.GameSkin).

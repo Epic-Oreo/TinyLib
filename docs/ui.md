@@ -42,6 +42,20 @@ TinyUI.AddSettingsSection("My Mod", () =>
 });
 ```
 
+## A guide book page
+
+Tell players how your mod works. The **Guide Book** lists every mod's pages. Players open it
+from the title screen, the Esc pause menu or the TinyT menu:
+
+```csharp
+// In OnInitializeMelon:
+TinyUI.AddGuidePage("My Mod", "Growing maples",
+  "Plant a sapling and water it.\n\nOnce it is grown, put a tap on it to collect sap.");
+```
+
+Pages are grouped by mod name, in the order you add them. Text is plain: it wraps and scrolls, and
+`\n` starts a new line.
+
 ## A window
 
 ```csharp
@@ -231,3 +245,11 @@ VersionDisplay.Add("My Mod", Info.Version);   // shows "My Mod v 1.0.0"
 
 Call it once. Lines show in the order mods add them, below TinyLib's own, in the game's version-text
 font, and fade with the menu. They only show on the main menu, not on a farm.
+
+## Mods list
+
+Under the version lines, a **[ Mods (n) ]** button opens the Mods window: every loaded mod with its
+version and author, and what its content packs add (items, plants, recipes, machines). JSON packs
+are listed after them. The same window opens from Settings (the cog), and in code
+with `TinyUI.Mods.Open = true`. Nothing to register: name, version and author come from your
+`MelonInfo` attribute.

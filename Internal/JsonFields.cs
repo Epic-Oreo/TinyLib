@@ -27,7 +27,11 @@ namespace TinyLib.Internal
       [typeof(CustomItemDefinition)] = Map(("name", "DisplayName"), ("image", "Texture"), ("color", "UsableColor")),
       [typeof(CustomPlantDefinition)] = Map(("name", "DisplayName"), ("stages", "GrowthTextures"), ("seed", "SeedTexture"),
                                             ("crop", "CropTexture"), ("trunk", "TrunkTexture"), ("shadow", "ShadowTexture")),
-      [typeof(CustomRecipeDefinition)] = Map(("output", "OutputItemId"), ("time", "ProductionTimeInSeconds"), ("building", "Station")),
+      [typeof(CustomMachineDefinition)] = Map(("name", "DisplayName"), ("image", "Texture"), ("base", "BaseStation"), ("copies", "BaseStation"),
+                                              ("frames", "AnimationTextures")),
+      [typeof(CustomRecipeDefinition)] = Map(("output", "OutputItemId"), ("time", "ProductionTimeInSeconds"), ("building", "Station"),
+                                             ("count", "OutputCount"), ("extras", "ExtraOutputs")),
+      [typeof(RecipeOutput)] = Map(("item", "ItemId")),
     };
 
     private static Dictionary<string, string> Map(params (string, string)[] pairs) =>
@@ -94,6 +98,14 @@ namespace TinyLib.Internal
         for (int i = 0; i < values.Length; i++) array.SetValue(values[i], i);
         return array;
       }
+      if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Dictionary<,>) && type.GetGenericArguments()[0] == typeof(string))
+      {
+        if (!(token is Dictionary<string, object> obj)) throw new ArgumentException("needs an object { \"name\": value, ... }.");
+        Type element = type.GetGenericArguments()[1];
+        var dict = (IDictionary)Activator.CreateInstance(type);
+        foreach (var pair in obj) dict[pair.Key] = Convert(pair.Value, element, $"{where}.{pair.Key}");
+        return dict;
+      }
       if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))
       {
         Type element = type.GetGenericArguments()[0];
@@ -101,6 +113,14 @@ namespace TinyLib.Internal
         int i = 0;
         foreach (var t in AsArray(token)) list.Add(Convert(t, element, $"{where}[{i++}]"));
         return list;
+      }
+
+      // A small definition class (RecipeOutput...): {"item": "MapleSyrup", "chance": 0.25}.
+      if (type.IsClass && type.Namespace == "TinyLib" && type.GetConstructor(Type.EmptyTypes) != null && token is Dictionary<string, object> fields)
+      {
+        object value = Activator.CreateInstance(type);
+        Fill(value, fields, where);
+        return value;
       }
 
       throw new ArgumentException($"can't set a {type.Name} from JSON (use ModifyItem/ModifyPlant in C# for this field).");

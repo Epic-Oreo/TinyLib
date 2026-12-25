@@ -50,6 +50,25 @@ namespace TinyLib.UI
     private int _slashFixFrames;
     private bool _showLogs = true;
 
+    // The lines as drawn, rebuilt on a Layout event when the log, the filter or the skin changes. Only the
+    // lines in view are laid out: 400 word-wrapped labels measured twice a frame were the console's whole cost.
+    private sealed class Shown
+    {
+      public string Text;
+      public GUIStyle Style;
+      public float Height = -1f; // measured at _measuredWidth; -1 not yet
+    }
+
+    private const float Overscan = 40f;
+    private readonly List<Shown> _shown = new List<Shown>();
+    private readonly GUIContent _measure = new GUIContent();
+    private int _shownVersion = -1;
+    private bool _shownLogs;
+    private GUISkin _shownSkin;
+    private float _lineWidth, _measuredWidth;
+    private int _from, _to; // the lines laid out this frame (fixed at Layout so every event draws the same)
+    private float _gapAbove, _gapBelow;
+
     // Line styles, rebuilt when the skin changes.
     private GUISkin _stylesFor;
     private readonly Dictionary<Commands.LogKind, GUIStyle> _styles = new Dictionary<Commands.LogKind, GUIStyle>();
@@ -153,16 +172,17 @@ namespace TinyLib.UI
       if (GUILayout.Button("Copy", GUILayout.ExpandWidth(false))) GUIUtility.systemCopyBuffer = AllText();
       GUILayout.EndHorizontal();
 
-      List<Line> lines;
-      lock (LinesLock) lines = new List<Line>(_lines);
-
+      bool layout = Event.current.type == EventType.Layout;
+      if (layout) RefreshShown();
       _list.Begin();
-      foreach (var line in lines)
+      if (layout) PlanLines();
+      if (_gapAbove > 0f) GUILayout.Space(_gapAbove);
+      for (int i = _from; i < _to && i < _shown.Count; i++)
       {
-        if (!_showLogs && line.Kind != Commands.LogKind.Command && line.Kind != Commands.LogKind.Input) continue;
-        string text = line.Repeat > 1 ? $"{line.Text}  (x{line.Repeat})" : line.Text;
-        GUILayout.Label(line.Kind == Commands.LogKind.Input ? "> " + text : text, _styles[line.Kind]);
+        GUILayout.Label(_shown[i].Text, _shown[i].Style);
+        if (Event.current.type == EventType.Repaint) _lineWidth = GUILayoutUtility.GetLastRect().width;
       }
+      if (_gapBelow > 0f) GUILayout.Space(_gapBelow);
       _list.End();
 
       GUILayout.BeginHorizontal();
@@ -189,6 +209,63 @@ namespace TinyLib.UI
         editor.text = _input;
         editor.MoveTextEnd();
       }
+    }
+
+    /// <summary>Rebuilds the drawn lines if the log, the filter or the skin changed, and measures them once the width is known.</summary>
+    private void RefreshShown()
+    {
+      if (_lineWidth > 0f && Math.Abs(_lineWidth - _measuredWidth) > 0.5f)
+      {
+        _measuredWidth = _lineWidth;
+        foreach (var s in _shown) s.Height = -1f;
+      }
+      if (_shownVersion != _version || _shownLogs != _showLogs || _shownSkin != _stylesFor)
+      {
+        lock (LinesLock)
+        {
+          _shownVersion = _version;
+          _shown.Clear();
+          foreach (var line in _lines)
+          {
+            if (!_showLogs && line.Kind != Commands.LogKind.Command && line.Kind != Commands.LogKind.Input) continue;
+            string text = line.Repeat > 1 ? $"{line.Text}  (x{line.Repeat})" : line.Text;
+            _shown.Add(new Shown { Text = line.Kind == Commands.LogKind.Input ? "> " + text : text, Style = _styles[line.Kind] });
+          }
+        }
+        _shownLogs = _showLogs;
+        _shownSkin = _stylesFor;
+      }
+      if (_measuredWidth <= 0f) return;
+      foreach (var s in _shown)
+      {
+        if (s.Height >= 0f) continue;
+        _measure.text = s.Text;
+        s.Height = s.Style.CalcHeight(_measure, _measuredWidth);
+      }
+    }
+
+    /// <summary>Which lines to lay out this frame: those in view, with a space for the rest above and below.</summary>
+    private void PlanLines()
+    {
+      _gapAbove = _gapBelow = 0f;
+      _from = 0;
+      _to = _shown.Count;
+      // Until a repaint gave the width and the view height: everything, like before.
+      if (_measuredWidth <= 0f || _list.ViewHeight <= 0f) return;
+
+      float total = 0f;
+      foreach (var s in _shown) total += s.Height;
+      float top = Mathf.Clamp(_list.ScrollY, 0f, Mathf.Max(0f, total - _list.ViewHeight)) - Overscan;
+      float bottom = top + _list.ViewHeight + 2f * Overscan;
+
+      float y = 0f;
+      int i = 0;
+      for (; i < _shown.Count && y + _shown[i].Height < top; i++) y += _shown[i].Height;
+      _from = i;
+      _gapAbove = y;
+      for (; i < _shown.Count && y <= bottom; i++) y += _shown[i].Height;
+      _to = i;
+      _gapBelow = total - y;
     }
 
     /// <summary>Enter, Up/Down, Tab and Esc in the input box. Runs before the box sees the key.</summary>

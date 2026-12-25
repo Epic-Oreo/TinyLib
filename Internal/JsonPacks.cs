@@ -78,6 +78,15 @@ namespace TinyLib.Internal
           pack.AddPlant(def);
         });
 
+      // Before recipes only for readability: recipes find machines by id when the content is built.
+      foreach (var (obj, where) in Entries(json, "machines", shortPath))
+        Try(where, () =>
+        {
+          var def = new CustomMachineDefinition();
+          defs.Fill(def, obj, where);
+          pack.AddMachine(def);
+        });
+
       foreach (var (obj, where) in Entries(json, "recipes", shortPath))
         Try(where, () =>
         {
@@ -108,9 +117,19 @@ namespace TinyLib.Internal
                                                string.Join(", ", set.Keys));
         });
 
+      // "shop": ["Pebble", "Glowberry.seed"]: in the shop from the start.
+      object shop = json.FirstOrDefault(p => p.Key.Equals("shop", StringComparison.OrdinalIgnoreCase)).Value;
+      if (shop != null)
+        Try(shortPath + " shop", () => pack.AddToShop(ItemList(shop)));
+
+      // {"goal": 3, "items": ["Pebble"]}: goal is a progressId or a goal number.
+      foreach (var (obj, where) in Entries(json, "goalUnlocks", shortPath))
+        Try(where, () => pack.UnlockAtGoal(Json.AsString(Json.Get(obj, "goal")) ?? throw new ArgumentException("needs a \"goal\"."),
+                                           ItemList(Json.Get(obj, "items") ?? Json.Get(obj, "item"))));
+
       foreach (string key in json.Keys)
       {
-        string[] known = { "id", "items", "plants", "recipes", "modifyItems", "modifyPlants" };
+        string[] known = { "id", "items", "plants", "machines", "recipes", "modifyItems", "modifyPlants", "shop", "goalUnlocks" };
         if (!known.Contains(key, StringComparer.OrdinalIgnoreCase) && !key.StartsWith("_"))
           Diag.Warning($"{shortPath}: unknown section '{key}' ignored. Sections: {string.Join(", ", known)}.");
       }
@@ -140,6 +159,13 @@ namespace TinyLib.Internal
       }
     }
 
+    /// <summary>"Pebble" or ["Pebble", "Wheat"] as item ids.</summary>
+    private static string[] ItemList(object token)
+    {
+      if (token == null) throw new ArgumentException("needs \"items\": [\"id\", ...].");
+      return (token as List<object> ?? new List<object> { token }).Select(Json.AsString).ToArray();
+    }
+
     private static void Try(string where, Action action)
     {
       try
@@ -160,14 +186,16 @@ namespace TinyLib.Internal
         "TinyLib content packs\r\n" +
         "=====================\r\n\r\n" +
         "Each folder in here with a pack.json is a content pack. PNG paths in pack.json are relative to its folder.\r\n" +
-        "Sections: id, items, plants, recipes, modifyItems, modifyPlants. Keys are the field names of TinyLib's\r\n" +
-        "CustomItemDefinition / CustomPlantDefinition / CustomRecipeDefinition (any case). // comments are allowed.\r\n\r\n" +
+        "Sections: id, items, plants, machines, recipes, modifyItems, modifyPlants, shop, goalUnlocks. Keys are the field names of TinyLib's\r\n" +
+        "CustomItemDefinition / CustomPlantDefinition / CustomMachineDefinition / CustomRecipeDefinition (any case). // comments are allowed.\r\n\r\n" +
         "{\r\n" +
         "  \"id\": \"MyPack\",\r\n" +
         "  \"items\": [ { \"id\": \"Pebble\", \"name\": \"Pebble\", \"texture\": \"pebble.png\", \"value\": 3 } ],\r\n" +
+        "  \"machines\": [ { \"id\": \"Mill\", \"name\": \"Stone Mill\", \"base\": \"Windmill\", \"cost\": 200 } ],\r\n" +
         "  \"recipes\": [ { \"output\": \"Pebble\", \"ingredients\": [\"Wheat\"], \"station\": \"Windmill\", \"time\": 20 } ],\r\n" +
         "  \"modifyItems\": [ { \"item\": \"Wheat\", \"set\": { \"value\": 20 } } ],\r\n" +
-        "  \"modifyPlants\": [ { \"plant\": \"p_Carrot\", \"set\": { \"growthTimeInSeconds\": 60 } } ]\r\n" +
+        "  \"modifyPlants\": [ { \"plant\": \"p_Carrot\", \"set\": { \"growthTimeInSeconds\": 60 } } ],\r\n" +
+        "  \"goalUnlocks\": [ { \"goal\": 2, \"items\": [ \"Pebble\" ] } ]\r\n" +
         "}\r\n\r\n" +
         "Problems are listed by /report in the in-game console (press ` to open it) and in MelonLoader/Latest.log.\r\n");
     }

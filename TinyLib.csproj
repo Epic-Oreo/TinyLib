@@ -55,6 +55,10 @@
       <HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.UIModule">
       <HintPath>$(GameManagedDir)\UnityEngine.UIModule.dll</HintPath>
       <Private>False</Private>
@@ -75,6 +79,18 @@
       <HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.GridModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.GridModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TilemapModule">
+      <HintPath>$(GameMissingLibsDir)\UnityEngine.TilemapModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.JSONSerializeModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.JSONSerializeModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
@@ -88,6 +104,18 @@
     <Compile Include="Api\CustomItemDefinition.cs" />
     <Compile Include="Api\CustomPlantDefinition.cs" />
     <Compile Include="Api\CustomRecipeDefinition.cs" />
+    <Compile Include="Api\CustomMachineDefinition.cs" />
+    <Compile Include="Api\CustomAnimalDefinition.cs" />
+    <Compile Include="Internal\ContentRegistry.Animals.cs" />
+    <Compile Include="Api\MachineUi.cs" />
+    <Compile Include="Api\MachineRecipe.cs" />
+    <Compile Include="Api\CustomMachineClass.cs" />
+    <Compile Include="Api\MachineMenu.cs" />
+    <Compile Include="Api\GameTab.cs" />
+    <Compile Include="Api\FarmData.cs" />
+    <Compile Include="Internal\HoverGuard.cs" />
+    <Compile Include="Internal\ContentRegistry.MachineClasses.cs" />
+    <Compile Include="Internal\ContentRegistry.Footprints.cs" />
     <Compile Include="Api\DevTools.cs" />
     <Compile Include="Api\ModNet.cs" />
     <Compile Include="Api\Controls.cs" />
@@ -97,7 +125,10 @@
     <Compile Include="UI\ConsoleWindow.cs" />
     <Compile Include="UI\DarkSkin.cs" />
     <Compile Include="UI\GameSkin.cs" />
+    <Compile Include="UI\GuideBookButtons.cs" />
+    <Compile Include="UI\GuideBookWindow.cs" />
     <Compile Include="UI\MainMenuWindow.cs" />
+    <Compile Include="UI\ModsWindow.cs" />
     <Compile Include="UI\MenuCursor.cs" />
     <Compile Include="UI\ScrollList.cs" />
     <Compile Include="UI\SettingsWindow.cs" />
@@ -107,8 +138,14 @@
     <Compile Include="UI\WindowChrome.cs" />
     <Compile Include="Internal\ContentRegistry.cs" />
     <Compile Include="Internal\ContentRegistry.Modify.cs" />
+    <Compile Include="Internal\ContentRegistry.Shop.cs" />
+    <Compile Include="Internal\ContentRegistry.Cosmetics.cs" />
+    <Compile Include="Internal\ContentRegistry.Machines.cs" />
+    <Compile Include="Internal\ContentRegistry.Outputs.cs" />
+    <Compile Include="Internal\MachineRecipes.cs" />
     <Compile Include="Internal\Diagnostics.cs" />
     <Compile Include="Internal\Json.cs" />
+    <Compile Include="Internal\AnimalSaveFile.cs" />
     <Compile Include="Internal\JsonFields.cs" />
     <Compile Include="Internal\JsonPacks.cs" />
     <Compile Include="Internal\SpriteSlots.cs" />

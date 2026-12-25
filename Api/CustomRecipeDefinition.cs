@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace TinyLib
@@ -33,8 +34,26 @@ namespace TinyLib
     /// </summary>
     public SpecialBuildingType Station = SpecialBuildingType.CookingPot;
 
+    /// <summary>
+    /// A custom machine (CustomMachineDefinition) that crafts it instead of <see cref="Station"/>:
+    /// its local id ("SapEvaporator") or full id ("otherpack.sapevaporator").
+    /// </summary>
+    public string Machine;
+
     /// <summary>Seconds per craft. The game's default is 15.</summary>
     public float ProductionTimeInSeconds = 15f;
+
+    /// <summary>
+    /// How many of the output one craft makes (the game always makes 1). The building's menus still
+    /// show one item, and its "x5" counter counts crafts, not items.
+    /// </summary>
+    public int OutputCount = 1;
+
+    /// <summary>
+    /// More items dropped with each craft: other items, or bonus copies of the output, each with a
+    /// chance. Not shown in the game's menus; mention them in the machine's description.
+    /// </summary>
+    public List<RecipeOutput> ExtraOutputs;
 
     internal static readonly SpecialBuildingType[] CraftingStations =
     {
@@ -51,13 +70,32 @@ namespace TinyLib
         throw new ArgumentException("A custom recipe needs an OutputItemId.");
       if (Ingredients == null || Ingredients.Length == 0 || Ingredients.Any(string.IsNullOrEmpty))
         throw new ArgumentException($"Recipe for '{OutputItemId}' needs at least one ingredient, and no empty ids.");
-      if (!CraftingStations.Contains(Station))
+      if (string.IsNullOrEmpty(Machine) && !CraftingStations.Contains(Station))
         throw new ArgumentException(
           $"Recipe for '{OutputItemId}': {Station} isn't a crafting building. Use one of: {string.Join(", ", CraftingStations)}.");
       if (ProductionTimeInSeconds <= 0f)
         throw new ArgumentException($"Recipe for '{OutputItemId}': ProductionTimeInSeconds must be positive.");
+      if (OutputCount < 1)
+        throw new ArgumentException($"Recipe for '{OutputItemId}': OutputCount must be at least 1.");
+      foreach (RecipeOutput extra in ExtraOutputs ?? new List<RecipeOutput>())
+      {
+        if (extra == null || string.IsNullOrEmpty(extra.ItemId) || extra.Count < 1 || extra.Chance <= 0f || extra.Chance > 1f)
+          throw new ArgumentException($"Recipe for '{OutputItemId}': each extra output needs an ItemId, a Count of at least 1 and a Chance above 0 and at most 1.");
+      }
     }
 
-    public override string ToString() => $"{Station}: {string.Join(" + ", Ingredients ?? new string[0])} -> {OutputItemId}";
+    public override string ToString() => $"{(string.IsNullOrEmpty(Machine) ? Station.ToString() : Machine)}: {string.Join(" + ", Ingredients ?? new string[0])} -> {OutputItemId}";
+  }
+
+  /// <summary>An extra item a recipe drops (CustomRecipeDefinition.ExtraOutputs).</summary>
+  public class RecipeOutput
+  {
+    /// <summary>Same id forms as CustomRecipeDefinition.OutputItemId.</summary>
+    public string ItemId;
+
+    public int Count = 1;
+
+    /// <summary>0 to 1: the chance per craft (0.25 = one craft in four). 1 = every time.</summary>
+    public float Chance = 1f;
   }
 }

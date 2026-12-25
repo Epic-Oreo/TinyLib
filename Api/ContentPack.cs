@@ -69,6 +69,23 @@ namespace TinyLib
       return this;
     }
 
+    /// <summary>
+    /// Adds a crafting machine: a copy of one of the game's crafting buildings with its own recipes
+    /// (see <see cref="CustomMachineDefinition"/>). Put it in the shop with AddToShop or UnlockAtGoal.
+    /// </summary>
+    public ContentPack AddMachine(CustomMachineDefinition definition)
+    {
+      ContentRegistry.AddMachine(this, definition);
+      return this;
+    }
+
+    /// <summary>Adds a farm animal: a copy of a game animal with its own shop tile (see <see cref="CustomAnimalDefinition"/>).</summary>
+    public ContentPack AddAnimal(CustomAnimalDefinition definition)
+    {
+      ContentRegistry.AddAnimal(this, definition);
+      return this;
+    }
+
     /// <summary>Adds a crafting recipe (see <see cref="CustomRecipeDefinition"/>).</summary>
     public ContentPack AddRecipe(CustomRecipeDefinition definition)
     {
@@ -82,6 +99,30 @@ namespace TinyLib
     public ContentPack AddRecipe(SpecialBuildingType station, string outputItemId, params string[] ingredients)
     {
       return AddRecipe(new CustomRecipeDefinition { Station = station, OutputItemId = outputItemId, Ingredients = ingredients });
+    }
+
+    /// <summary>
+    /// Puts items (or custom machines, by id) in the shop from the start of every farm, new or loaded. Any item id form: a game
+    /// Item.Id, a full custom id, a local id ("Pebble", "Glowberry.seed") or an exact English name.
+    /// Items that aren't purchasable are made purchasable; set their cost (Cost / SeedCost).
+    /// Once in a farm's shop an item is saved there, so it stays even if the mod stops adding it.
+    /// </summary>
+    public ContentPack AddToShop(params string[] itemIds)
+    {
+      ContentRegistry.AddShopUnlock(this, null, itemIds);
+      return this;
+    }
+
+    /// <summary>
+    /// Adds items to what a goal unlocks in the shop, like the game's own goal rewards. They show on
+    /// the goal-complete screen and join the shop when the goal is finished; farms that already
+    /// finished it get them on load. <paramref name="goal"/> is the goal's progressId or its number
+    /// (1 = the first goal); /report lists both once a farm is loaded. Item ids as in AddToShop.
+    /// </summary>
+    public ContentPack UnlockAtGoal(string goal, params string[] itemIds)
+    {
+      ContentRegistry.AddShopUnlock(this, goal ?? "", itemIds);
+      return this;
     }
 
     /// <summary>

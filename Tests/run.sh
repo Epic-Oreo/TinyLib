@@ -11,6 +11,6 @@ out="$lib/obj/SelfTest"
 mkdir -p "$out"
 
 # Copy only what the test loads: putting the game's Managed folder on MONO_PATH would load its mscorlib.
-cp "$lib/bin/Debug/TinyLib.dll" "$managed/UnityEngine.CoreModule.dll" "$managed/UnityEngine.SharedInternalsModule.dll" "$melon/MelonLoader.dll" "$out/"
+cp "$lib/bin/Debug/TinyLib.dll" "$managed/Assembly-CSharp.dll" "$managed/UnityEngine.CoreModule.dll" "$managed/UnityEngine.SharedInternalsModule.dll" "$melon/MelonLoader.dll" "$melon/0Harmony.dll" "$out/"
 mcs -nologo -out:"$out/SelfTest.exe" -r:"$out/TinyLib.dll" -r:"$out/UnityEngine.CoreModule.dll" "$here/SelfTest.cs"
 mono "$out/SelfTest.exe" "$here"
