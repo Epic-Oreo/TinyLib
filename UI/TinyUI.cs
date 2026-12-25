@@ -194,6 +194,11 @@ namespace TinyLib.UI
         "By default, - shows or hides the menu, ` opens the console and / starts a command. " +
         "Type /help in the console to list every command.\n\n" +
         "The C button at the top left of the menu opens Settings, where you can change the menu style and any mod's keys.");
+      AddGuidePage("TinyLib", "Mods and content packs",
+        "The Mods button, on the title screen and in Settings, lists every mod you have and what it adds.\n\n" +
+        "Some mods are just a folder with a pack.json and pictures. Put that folder in UserData/TinyLib/Packs, inside the game's folder, and restart the game.\n\n" +
+        "If something is missing, type /report in the console to see any problems.\n\n" +
+        "Take care when removing a mod: items and plants it added can disappear from your farm. Copy your save first.");
       MelonEvents.OnGUI.Subscribe(Draw, 100); // the higher the value, the later (on top)
     }
 
