@@ -115,6 +115,22 @@ namespace TinyLib.UI
       _settingsSections.Add(new Section { Title = title, Draw = draw, Order = order, Index = _settingsSections.Count });
     }
 
+    internal static readonly List<(string Mod, string Title, string Text)> GuidePages = new List<(string Mod, string Title, string Text)>();
+
+    /// <summary>
+    /// Adds a page to the Guide Book (a button on the main menu), where players read how your mod
+    /// works. Pages are listed under <paramref name="mod"/>, in the order you add them. Long text
+    /// wraps and scrolls; use "\n" for line breaks.
+    /// <code>TinyUI.AddGuidePage("My Mod", "Growing maples", "Plant a sapling, then...");</code>
+    /// </summary>
+    public static void AddGuidePage(string mod, string title, string text)
+    {
+      if (string.IsNullOrEmpty(mod)) throw new ArgumentException("A guide page needs a mod name.", nameof(mod));
+      if (string.IsNullOrEmpty(title)) throw new ArgumentException("A guide page needs a title.", nameof(title));
+      if (string.IsNullOrEmpty(text)) throw new ArgumentException($"Guide page '{title}' needs text.", nameof(text));
+      GuidePages.Add((mod, title, text));
+    }
+
     internal static IEnumerable<(string Title, Action Draw, int Order)> SettingsSections =>
       _settingsSections.OrderBy(s => s.Order).ThenBy(s => s.Index).Select(s => (s.Title, s.Draw, s.Order));
 
@@ -162,6 +178,12 @@ namespace TinyLib.UI
       _menuKey = Controls.Register("TinyLib", "ToggleMenu", "Show/hide menu", KeyCode.Minus);
       _consoleKey = Controls.Register("TinyLib", "ToggleConsole", "Console", KeyCode.BackQuote);
       _commandKey = Controls.Register("TinyLib", "OpenCommand", "Type a command", KeyCode.Slash, KeyCode.KeypadDivide);
+      RegisterWindow(new GuideBookWindow());
+      AddGuidePage("TinyLib", "Menu and console",
+        "The menu has a button for each window your mods add, and this guide book.\n\n" +
+        "By default, - shows or hides the menu, ` opens the console and / starts a command. " +
+        "Type /help in the console to list every command.\n\n" +
+        "The C button at the top left of the menu opens Settings, where you can change the menu style and any mod's keys.");
       MelonEvents.OnGUI.Subscribe(Draw, 100); // the higher the value, the later (on top)
     }
 

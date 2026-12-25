@@ -28,6 +28,7 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 | 📦 **JSON content packs** | Drop a `pack.json` and some PNGs into `UserData/TinyLib/Packs/<name>/`. No C# needed. |
 | 🎨 **Dev tools** | Live texture reload from disk, a sprite lint that catches soft edges and odd canvas sizes, and `/report`. |
 | 🖥️ **In-game menu & console** | Windows, menu and settings sections, and `/commands` that every mod can extend (`TinyLib.UI`). |
+| 📖 **Guide book** | `TinyUI.AddGuidePage(...)` adds pages that explain your mod to players, in the menu's Guide Book. [Docs](docs/ui.md#a-guide-book-page) |
 | ⌨️ **Rebindable controls** | `Controls.Register(...)` gives each mod keys the player can change in Settings → Controls, in `Controls.cfg`, or with `/controls`. |
 | 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. [Docs](docs/multiplayer.md) |
 | 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. [Docs](docs/ui.md#version-display) |

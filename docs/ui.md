@@ -42,6 +42,19 @@ TinyUI.AddSettingsSection("My Mod", () =>
 });
 ```
 
+## A guide book page
+
+Tell players how your mod works. The **Guide Book** button on the main menu lists every mod's pages:
+
+```csharp
+// In OnInitializeMelon:
+TinyUI.AddGuidePage("My Mod", "Growing maples",
+  "Plant a sapling and water it.\n\nOnce it is grown, put a tap on it to collect sap.");
+```
+
+Pages are grouped by mod name, in the order you add them. Text is plain: it wraps and scrolls, and
+`\n` starts a new line.
+
 ## A window
 
 ```csharp

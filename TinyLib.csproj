@@ -97,6 +97,7 @@
     <Compile Include="UI\ConsoleWindow.cs" />
     <Compile Include="UI\DarkSkin.cs" />
     <Compile Include="UI\GameSkin.cs" />
+    <Compile Include="UI\GuideBookWindow.cs" />
     <Compile Include="UI\MainMenuWindow.cs" />
     <Compile Include="UI\MenuCursor.cs" />
     <Compile Include="UI\ScrollList.cs" />
