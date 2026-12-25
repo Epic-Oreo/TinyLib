@@ -78,6 +78,14 @@ namespace TinyLib.Internal
     public static IReadOnlyList<PlantData> BuiltPlants => _builtPlants;
     public static IReadOnlyList<Item> BuiltItems => _builtItems;
 
+    /// <summary>For Content.ContentIds: "kind:id" of everything registered.</summary>
+    internal static IEnumerable<string> ContentIds() =>
+      _builtItems.Where(i => i != null).Select(i => "item:" + i.Id)
+        .Concat(_builtPlants.Where(p => p != null).Select(p => "plant:" + p.name))
+        .Concat(MachineEntries.Select(m => "machine:" + m.FullId))
+        .Concat(AnimalEntries.Select(a => "animal:" + a.FullId))
+        .Concat(RecipeEntries.Select(r => $"recipe:{r.Pack.Id}: {r.Def}"));
+
     // ============================================================================================
     // Registration
     // ============================================================================================

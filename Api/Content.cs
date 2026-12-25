@@ -66,6 +66,12 @@ namespace TinyLib
       public void Dispose() { }
     }
 
+    /// <summary>
+    /// Every custom item, plant, machine, animal and recipe as "kind:id", for a multiplayer mod to check
+    /// that two players have the same content. Complete once <see cref="IsBuilt"/>.
+    /// </summary>
+    public static IEnumerable<string> ContentIds() => ContentRegistry.ContentIds();
+
     /// <summary>True once the custom content has been built (the game has loaded its content).</summary>
     public static bool IsBuilt => ContentRegistry.IsBuilt;
   }
