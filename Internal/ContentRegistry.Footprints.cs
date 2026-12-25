@@ -108,7 +108,7 @@ namespace TinyLib.Internal
         t.isOccupied = true;
         t.buildingData = anchor.buildingData;
         marked.Add(t);
-        manager.ReScan(new Vector3(cell.x + 0.5f, cell.y + 0.5f, 0f)); // workers walk around it
+        ReScanTile(manager, t); // workers walk around it
       }
       Extras[building] = marked;
     }
@@ -117,28 +117,46 @@ namespace TinyLib.Internal
     {
       if (building == null || !Extras.TryGetValue(building, out var tiles)) return;
       Extras.Remove(building);
+      Manager manager = Manager.instance;
       foreach (var t in tiles)
       {
         if (t == null || t.buildRef != null) continue; // something else is there now
         t.isOccupied = false;
         t.buildingData = null;
+        // The game's own rescan reaches one tile around the anchor's corner, so it can miss these.
+        if (manager != null) ReScanTile(manager, t);
       }
     }
 
-    private static List<BuildingRef> _unmarkedForSave;
+    // Delayed by the game past this frame, so a building sold just now is gone when the paths are redone.
+    private static void ReScanTile(Manager manager, Manager.FarmTileData t) =>
+      manager.ReScan(new Vector3(t.tilePos.x + 0.5f, t.tilePos.y + 0.5f, 0f));
+
+    private static readonly List<(Manager.FarmTileData tile, Manager.BuildingRefInTile data)> UnmarkedForSave =
+      new List<(Manager.FarmTileData, Manager.BuildingRefInTile)>();
 
     private static void UnmarkAllForSave()
     {
       foreach (var key in Extras.Keys.Where(k => k == null).ToList()) Extras.Remove(key); // destroyed (scene change)
-      _unmarkedForSave = Extras.Keys.ToList();
-      foreach (var b in _unmarkedForSave) Unmark(b);
+      UnmarkedForSave.Clear();
+      foreach (var t in Extras.Values.SelectMany(tiles => tiles))
+      {
+        if (t == null || t.buildRef != null || !t.isOccupied) continue;
+        UnmarkedForSave.Add((t, t.buildingData));
+        t.isOccupied = false;
+        t.buildingData = null;
+      }
     }
 
     private static Exception RemarkAllAfterSave(Exception __exception)
     {
-      if (_unmarkedForSave != null)
-        foreach (var b in _unmarkedForSave) Mark(b);
-      _unmarkedForSave = null;
+      // The same tiles put back as they were, not through Mark: that skips a machine being moved right now, and rescans.
+      foreach (var (tile, data) in UnmarkedForSave)
+      {
+        tile.isOccupied = true;
+        tile.buildingData = data;
+      }
+      UnmarkedForSave.Clear();
       return __exception;
     }
 
