@@ -79,7 +79,7 @@ namespace TinyLib.Internal
         }
         catch (Exception ex)
         {
-          Diag.Error($"Modification of '{mod.Target}' ({mod.Pack.Id}: {mod.What}) failed: {ex}");
+          Diag.Error($"Modification of '{mod.Target}' ({mod.Pack.Id}: {mod.What}) failed: {Commands.Describe(ex)}");
         }
       }
     }

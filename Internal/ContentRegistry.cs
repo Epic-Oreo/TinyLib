@@ -189,7 +189,7 @@ namespace TinyLib.Internal
       }
       catch (Exception ex)
       {
-        Diag.Error("Failed to patch ResourcesAPI.LoadAll — custom content will not load: " + ex);
+        Diag.Error("Failed to patch ResourcesAPI.LoadAll — custom content will not load: " + Commands.Describe(ex));
       }
 
       try
@@ -200,7 +200,7 @@ namespace TinyLib.Internal
       }
       catch (Exception ex)
       {
-        Diag.Error("Failed to patch LanguageHandler.ReadTextFile — custom names will be blank: " + ex);
+        Diag.Error("Failed to patch LanguageHandler.ReadTextFile — custom names will be blank: " + Commands.Describe(ex));
       }
 
       PatchAnimals(harmony);
@@ -261,7 +261,7 @@ namespace TinyLib.Internal
       }
       catch (Exception ex)
       {
-        Diag.Error($"Error adding custom content to Resources.LoadAll(\"{path}\"): {ex}");
+        Diag.Error($"Error adding custom content to Resources.LoadAll(\"{path}\"): {Commands.Describe(ex)}");
       }
     }
 
@@ -277,7 +277,7 @@ namespace TinyLib.Internal
       }
       catch (Exception ex)
       {
-        Diag.Error("Error adding custom translations: " + ex);
+        Diag.Error("Error adding custom translations: " + Commands.Describe(ex));
       }
     }
 
@@ -323,7 +323,7 @@ namespace TinyLib.Internal
         }
         catch (Exception ex)
         {
-          Diag.Error($"Failed to build item '{entry.FullId}': {ex}");
+          Diag.Error($"Failed to build item '{entry.FullId}': {Commands.Describe(ex)}");
         }
       }
 
@@ -336,7 +336,7 @@ namespace TinyLib.Internal
         }
         catch (Exception ex)
         {
-          Diag.Error($"Failed to build plant '{entry.AssetName}': {ex}");
+          Diag.Error($"Failed to build plant '{entry.AssetName}': {Commands.Describe(ex)}");
         }
       }
 
@@ -553,7 +553,7 @@ namespace TinyLib.Internal
         }
         catch (Exception ex)
         {
-          Diag.Error($"Failed to add recipe {def}: {ex}");
+          Diag.Error($"Failed to add recipe {def}: {Commands.Describe(ex)}");
         }
       }
 
