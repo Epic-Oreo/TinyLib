@@ -65,6 +65,7 @@ namespace TinyLib.Internal
                       postfix: new HarmonyMethod(typeof(ContentRegistry), nameof(AnimalsSaveManagerAwakePostfix)));
         harmony.Patch(AccessTools.Method(typeof(SaveManager), "NewSave"),
                       postfix: new HarmonyMethod(typeof(ContentRegistry), nameof(AnimalsNewSavePostfix)));
+        SaveFiles.Patch(harmony); // last: if it fails, custom animals must still be kept out of the game's save
       }
       catch (Exception ex)
       {
@@ -420,9 +421,7 @@ namespace TinyLib.Internal
           return true;
         });
 
-        string path = AnimalSavePath(__instance.CurrentSaveSlot);
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllText(path, file.Write());
+        SaveFiles.Capture(save, AnimalSavePath(__instance.CurrentSaveSlot), file.Write());
       }
       catch (Exception ex)
       {

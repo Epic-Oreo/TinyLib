@@ -146,6 +146,7 @@
     <Compile Include="Internal\Diagnostics.cs" />
     <Compile Include="Internal\Json.cs" />
     <Compile Include="Internal\AnimalSaveFile.cs" />
+    <Compile Include="Internal\SaveFiles.cs" />
     <Compile Include="Internal\JsonFields.cs" />
     <Compile Include="Internal\JsonPacks.cs" />
     <Compile Include="Internal\SpriteSlots.cs" />

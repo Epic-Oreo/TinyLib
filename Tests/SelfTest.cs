@@ -1,6 +1,7 @@
 // Checks for TinyLib's parsers, run outside the game with mono: see run.sh.
 // Not part of TinyLib.csproj (it lists its files), so it never ships in the mod.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -106,6 +107,8 @@ public static class SelfTest
     string animalsBack = (string)saveType.GetMethod("Write", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(animalFile, null);
     Check(animalsBack == animalsJson, "animal save round trip:\n" + animalsBack);
 
+    SaveFilesChecks();
+
     // pack.json "extras": a list of objects with aliases becomes List<RecipeOutput> (the recipe class itself needs the game's DLL).
     var fields = Activator.CreateInstance(typeof(Commands).Assembly.GetType("TinyLib.Internal.JsonFields"));
     var extras = fields.GetType().GetMethod("Convert").Invoke(fields, new object[] {
@@ -123,6 +126,51 @@ public static class SelfTest
 
     Console.WriteLine(_failures == 0 ? "All checks passed." : $"{_failures} check(s) failed.");
     return _failures == 0 ? 0 : 1;
+  }
+
+  /// <summary>SaveFiles: whole-file writes, and captured files written only after the game wrote that same save.</summary>
+  private static void SaveFilesChecks()
+  {
+    string dir = Path.Combine(Path.GetTempPath(), "TinyLibSelfTest" + Guid.NewGuid().ToString("N"));
+    string game = Path.Combine(dir, "saveEn.dat"), mod = Path.Combine(dir, "Saves", "mod.json");
+    Type files = typeof(Commands).Assembly.GetType("TinyLib.Internal.SaveFiles");
+    Func<string, object[], object> Call = (name, a) => files.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static).Invoke(null, a);
+    // The game's SaveCoroutine for this save object, run to its end like DoSave does.
+    Action<object, IEnumerator> RunSave = (save, coroutine) =>
+    {
+      var a = new object[] { save, game, coroutine };
+      Call("SaveCoroutinePostfix", a);
+      var run = (IEnumerator)a[2];
+      while (run.MoveNext()) { }
+    };
+    try
+    {
+      Call("Write", new object[] { mod, "one" });
+      Check(File.ReadAllText(mod) == "one", "SaveFiles.Write creates the file and its folder");
+      Call("Write", new object[] { mod, "two" });
+      Check(File.ReadAllText(mod) == "two", "SaveFiles.Write replaces the file");
+      Check(Directory.GetFiles(Path.GetDirectoryName(mod)).Length == 1, "SaveFiles.Write leaves no temp file");
+
+      object menuOnly = new SaveManager.SaveObject(), farm = new SaveManager.SaveObject(), menu = new SaveManager.SaveObject();
+      Call("Capture", new object[] { menuOnly, mod + "2", "stale" });
+      RunSave(menu, GameSave(game, true)); // a menu save: not the captured object
+      Check(!File.Exists(mod + "2") && File.ReadAllText(mod) == "two", "a menu save writes no farm data");
+      Call("Capture", new object[] { farm, mod, "three" });
+      RunSave(farm, GameSave(game, true));
+      Check(File.ReadAllText(mod) == "three" && !File.Exists(mod + "2"), "a farm save writes its own capture and no stale one");
+      Call("Capture", new object[] { menu, mod, "four" });
+      try { RunSave(menu, GameSave(game, false)); }
+      catch (NullReferenceException) { } // it logs an error, and MelonLoader's logger only works in the game
+      Check(File.ReadAllText(mod) == "three", "a farm save that failed writes no farm data");
+    }
+    finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+  }
+
+  private static IEnumerator GameSave(string path, bool works)
+  {
+    yield return null;
+    System.Threading.Thread.Sleep(20); // so the file time differs
+    if (works) File.WriteAllText(path, "game");
   }
 
   private static Color32[] Decode(string path, out int width, out int height)

@@ -7,7 +7,7 @@ namespace TinyLib
 {
   /// <summary>
   /// A mod's own values for the whole farm (not tied to a machine), saved beside the game's save
-  /// slot in UserData/TinyLib/Saves/&lt;id&gt;_slot&lt;N&gt;.json whenever the game saves.
+  /// slot in UserData/TinyLib/Saves/&lt;id&gt;_slot&lt;N&gt;.json whenever the game saves the farm.
   /// <c>load</c> runs once per farm, before it starts: with the saved values, or empty ones for a new
   /// farm (or a file from another farm), so reset everything there.
   /// </summary>
@@ -35,6 +35,7 @@ namespace TinyLib
       {
         harmony.Patch(AccessTools.Method(typeof(SaveManager), "NewSave"), postfix: new HarmonyMethod(typeof(FarmData), nameof(NewSavePostfix)));
         harmony.Patch(AccessTools.Method(typeof(Manager), nameof(Manager.PostStartStuff)), prefix: new HarmonyMethod(typeof(FarmData), nameof(PostStartPrefix)));
+        Internal.SaveFiles.Patch(harmony);
       }
       catch (Exception ex)
       {
@@ -45,8 +46,9 @@ namespace TinyLib
     private static string PathOf(string id, int slot) =>
       Path.Combine(MelonLoader.Utils.MelonEnvironment.UserDataDirectory, "TinyLib", "Saves", $"{id}_slot{slot}.json");
 
-    private static void NewSavePostfix(SaveManager __instance)
+    private static void NewSavePostfix(SaveManager __instance, SaveManager.SaveObject[] __result)
     {
+      if (__result == null || __result[0] == null) return; // saving is off, or only the menu is saved
       foreach (Entry e in Entries)
       {
         try
@@ -54,9 +56,7 @@ namespace TinyLib
           var save = new MachineSave();
           e.Save(save);
           save.Set("tinylib.seed", SaveManager.loadedSeed ?? "");
-          string path = PathOf(e.Id, __instance.CurrentSaveSlot);
-          Directory.CreateDirectory(Path.GetDirectoryName(path));
-          File.WriteAllText(path, save.ToJson());
+          Internal.SaveFiles.Capture(__result[0], PathOf(e.Id, __instance.CurrentSaveSlot), save.ToJson());
         }
         catch (Exception ex) { Internal.Diag.Error($"FarmData '{e.Id}': couldn't save: {ex.GetType().Name}: {ex.Message}"); }
       }
