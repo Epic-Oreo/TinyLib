@@ -80,9 +80,15 @@ namespace TinyLib.Internal
       throw new ArgumentException($"expected true or false, got {Describe(v)}.");
     }
 
-    /// <summary>The value of <paramref name="key"/>, or null when it's missing.</summary>
-    public static object Get(Dictionary<string, object> obj, string key) =>
-      obj != null && obj.TryGetValue(key, out object v) ? v : null;
+    /// <summary>The value of <paramref name="key"/> (that exact key first, then in any case), or null when it's missing.</summary>
+    public static object Get(Dictionary<string, object> obj, string key)
+    {
+      if (obj == null) return null;
+      if (obj.TryGetValue(key, out object v)) return v;
+      foreach (var p in obj)
+        if (p.Key.Equals(key, StringComparison.OrdinalIgnoreCase)) return p.Value;
+      return null;
+    }
 
     // ---------- the parser ----------
 

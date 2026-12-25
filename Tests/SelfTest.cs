@@ -84,6 +84,12 @@ public static class SelfTest
     Check(a != null && a.Count == 3 && (double)a[0] == 1 && (double)a[1] == 2.5 && (double)a[2] == -300, "JSON numbers and trailing comma in a list");
     Check(json != null && (string)json["s"] == "x\"A\n" && (bool)json["t"] && json["n"] == null, "JSON string escapes, true, null");
 
+    // pack.json keys work in any case; the exact key wins.
+    var getJson = typeof(Commands).Assembly.GetType("TinyLib.Internal.Json").GetMethod("Get", BindingFlags.Public | BindingFlags.Static);
+    Func<string, string, object> Get = (text, key) => getJson.Invoke(null, new object[] { Parse(text), key });
+    Check((string)Get("{\"Item\": \"Wheat\"}", "item") == "Wheat" && (string)Get("{\"ITEM\": \"a\", \"item\": \"b\"}", "item") == "b"
+          && Get("{\"items\": 1}", "item") == null, "JSON keys looked up in any case, exact first");
+
     // JSON errors say where.
     Check(ParseError("{\"a\": 1\n \"b\": 2}").Contains("line 2"), "JSON missing comma reported on line 2: " + ParseError("{\"a\": 1\n \"b\": 2}"));
     Check(ParseError("{\"a\": \"open}").Contains("never ends"), "JSON unterminated text");
