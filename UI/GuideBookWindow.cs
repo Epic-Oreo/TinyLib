@@ -14,7 +14,10 @@ namespace TinyLib.UI
     private ScrollList _pageScroll;
     private (string Mod, string Title, string Text)? _page;
 
-    public GuideBookWindow() : base("Guide Book", new Rect(320, 10, 380, 420)) { }
+    public GuideBookWindow() : base("Guide Book", new Rect(320, 10, 380, 420))
+    {
+      StaysWhenMenuHidden = true; // the title screen and pause menu buttons open it on its own
+    }
 
     protected override void DrawContent()
     {

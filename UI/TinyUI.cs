@@ -115,10 +115,12 @@ namespace TinyLib.UI
       _settingsSections.Add(new Section { Title = title, Draw = draw, Order = order, Index = _settingsSections.Count });
     }
 
+    internal static TinyWindow Guide { get; private set; }
+
     internal static readonly List<(string Mod, string Title, string Text)> GuidePages = new List<(string Mod, string Title, string Text)>();
 
     /// <summary>
-    /// Adds a page to the Guide Book (a button on the main menu), where players read how your mod
+    /// Adds a page to the Guide Book (buttons on the title screen, the Esc pause menu and TinyLib's menu), where players read how your mod
     /// works. Pages are listed under <paramref name="mod"/>, in the order you add them. Long text
     /// wraps and scrolls; use "\n" for line breaks.
     /// <code>TinyUI.AddGuidePage("My Mod", "Growing maples", "Plant a sapling, then...");</code>
@@ -178,7 +180,7 @@ namespace TinyLib.UI
       _menuKey = Controls.Register("TinyLib", "ToggleMenu", "Show/hide menu", KeyCode.Minus);
       _consoleKey = Controls.Register("TinyLib", "ToggleConsole", "Console", KeyCode.BackQuote);
       _commandKey = Controls.Register("TinyLib", "OpenCommand", "Type a command", KeyCode.Slash, KeyCode.KeypadDivide);
-      RegisterWindow(new GuideBookWindow());
+      Guide = RegisterWindow(new GuideBookWindow());
       AddGuidePage("TinyLib", "Menu and console",
         "The menu has a button for each window your mods add, and this guide book.\n\n" +
         "By default, - shows or hides the menu, ` opens the console and / starts a command. " +
@@ -191,6 +193,7 @@ namespace TinyLib.UI
     internal static void Update()
     {
       if (!_installed) return;
+      GuideBookButtons.Update();
       Controls.Update(); // choosing a key in Settings
       if (_menuKey.Pressed) // false while typing or choosing a key
         MenuVisible = !MenuVisible;

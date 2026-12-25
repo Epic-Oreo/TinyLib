@@ -44,7 +44,8 @@ TinyUI.AddSettingsSection("My Mod", () =>
 
 ## A guide book page
 
-Tell players how your mod works. The **Guide Book** button on the main menu lists every mod's pages:
+Tell players how your mod works. The **Guide Book** lists every mod's pages. Players open it
+from the title screen, the Esc pause menu or the TinyT menu:
 
 ```csharp
 // In OnInitializeMelon:
