@@ -297,6 +297,7 @@ namespace TinyLib.Internal
       _built = true;
       _builtItems.Clear();
       _builtPlants.Clear();
+      _builtHats.Clear();
       _treeParts.Clear();
       Templates.Clear();
       ItemsById.Clear();
