@@ -59,6 +59,9 @@ namespace TinyLib.Internal
           prefix: new HarmonyMethod(typeof(ContentRegistry), nameof(UnlockCosmeticPrefix)));
         harmony.Patch(AccessTools.Method(typeof(Manager), nameof(Manager.LittleGuy_OpenCosmeticsSelectionMenu)),
           prefix: new HarmonyMethod(typeof(ContentRegistry), nameof(OpenWardrobePrefix)));
+        harmony.Patch(AccessTools.Method(typeof(Manager), nameof(Manager.LittleGuy_EquipCosmetic)),
+          prefix: new HarmonyMethod(typeof(ContentRegistry), nameof(EquipHatPrefix)),
+          postfix: new HarmonyMethod(typeof(ContentRegistry), nameof(EquipHatPostfix)));
       }
       catch (Exception ex)
       {
@@ -88,6 +91,26 @@ namespace TinyLib.Internal
       {
         Diag.Error("Error unlocking custom hats: " + ex.Message);
       }
+    }
+
+    /// <summary>
+    /// The game puts a hat that's taken off back only if storage or the shop still lists it, and custom hats
+    /// aren't in the shop: the last one would be lost. Remembers such a hat for the postfix.
+    /// </summary>
+    private static void EquipHatPrefix(Manager __instance, LittleGuy guy, out CosmeticData __state)
+    {
+      CosmeticData worn = guy != null ? guy.CosmeticHat : null;
+      __state = worn != null && worn.linkedItem != null && _builtHats.Contains(worn)
+                && !__instance.inventory.Exists(x => x != null && x.itemRef == worn.linkedItem)
+                && !__instance.availableItemsForShop.Contains(worn.linkedItem) ? worn : null;
+    }
+
+    private static void EquipHatPostfix(Manager __instance, LittleGuy guy, CosmeticData __state)
+    {
+      if (__state == null || guy.CosmeticHat == __state) return;
+      __instance.AddItems(new List<LittleGuy.ItemHeld> { new LittleGuy.ItemHeld { item = __state.linkedItem } });
+      __instance.LittleGuy_OpenCosmeticsSelectionMenu(0, guy); // list it again, as the game's own equip ends
+      __instance.littleGuyCosmetic_PopulatedMenu.gameObject.SetActive(true);
     }
 
     private static void Unlock(Manager manager, CosmeticData hat)
