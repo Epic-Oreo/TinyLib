@@ -144,7 +144,6 @@ Commands.Register(new Commands.Command
   Aliases = new[] { "w" },
   Usage = "[all]",
   Description = "Waters the plant under the mouse, or every plant.",
-  Suggest = () => new[] { "all" }, // optional: Tab completes these
   Run = ctx =>
   {
     if (Manager.instance == null) { ctx.Error("Load a farm first."); return; }
@@ -162,9 +161,24 @@ Commands.Register(new Commands.Command
 - `/help` lists every command with its `Usage` and `Description`; Tab completes names.
 - While a command is typed, a popup shows its `Usage`, `Description` and what fits, and faded text in the
   box shows what Tab will fill in.
-- `Suggest` (optional) lets Tab complete what follows the name. Return every possible argument text, whole
-  and with its spaces (`"reset Wheat Flour"`); the console keeps those that start with what's typed.
-  It's called on every key typed, so keep it quick.
+- `Usage` is also what Tab and the popup complete from, so write it the same way in every mod:
+
+  | In `Usage` | Means | Tab |
+  |---|---|---|
+  | `all` | the word itself | completes it |
+  | `<item>` | a value of a known type | completes from the type's list |
+  | `<amount>` | any other value | nothing to complete |
+  | `[ ... ]` | can be left out | |
+  | `a \| b` | one or the other | offers both |
+
+  For example `"<item> [<amount>]"` or `"[stop | name <name>]"`. An optional value is `[<amount>]`;
+  `[amount]` would be the word "amount".
+- TinyLib has the types `item`, `command` and `control` (`<mod> <id>`); TinyUtility adds `plant`, `guy` and
+  `guytype`. Add your own, for every mod to use:
+  `Commands.RegisterType("charter", () => Charters.Select(c => c.Id));`. The list is asked for on every key
+  typed, so keep it quick.
+- Values can contain spaces (`/give Wheat Flour 5`) and are filled in without quotes, so such a value can be
+  more than one of `ctx.Args`.
 - Registering a name that exists replaces the old command.
 - An exception in `Run` is caught and shown as `Type: message`.
 - Lines typed without `/` go to `Commands.PlainTextHandler` (one handler, e.g. multiplayer chat). Return
@@ -225,7 +239,7 @@ Values are Unity `KeyCode` names (any case), one or two separated by a comma; `"
 key. A name that isn't a key is warned about in the log, and that control uses its defaults. After editing
 the file with the game running, type `/controls reload`.
 
-**Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key>[,<alt>]`
+**Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key[,alt]>`
 sets one (`/controls TinyWander Water K`); `/controls reset <mod> <id>`; `/controls reload`.
 
 The left and right mouse buttons can't be chosen in Settings (they click the menu and work the farm); other

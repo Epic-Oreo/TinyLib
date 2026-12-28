@@ -13,7 +13,7 @@ namespace TinyLib
   /// <code>
   /// Commands.Register(new Commands.Command
   /// {
-  ///   Name = "hello", Usage = "[name]", Description = "Says hello.",
+  ///   Name = "hello", Usage = "[<name>]", Description = "Says hello.",
   ///   Run = ctx => ctx.Reply("Hello " + (ctx.Arg(0) ?? "farmer")),
   /// });
   /// </code>
@@ -24,14 +24,13 @@ namespace TinyLib
     {
       public string Name;
       public string[] Aliases = new string[0];
-      /// <summary>Arguments shown in /help, e.g. "&lt;item&gt; [amount]".</summary>
+      /// <summary>
+      /// The arguments, for /help, the console's popup and Tab: "&lt;item&gt; [&lt;amount&gt;]", "on | off".
+      /// A bare word is typed as it is. &lt;x&gt; is a value: Tab knows the ones of <see cref="RegisterType"/>,
+      /// anything else is free text. [ ] can be left out, | means or.
+      /// </summary>
       public string Usage = "";
       public string Description = "";
-      /// <summary>
-      /// Optional, for Tab: everything that can follow the name, e.g. "on", "off" or "reset Wheat Flour".
-      /// Each is the whole argument text (spaces allowed); the console keeps those starting with what's typed.
-      /// </summary>
-      public Func<IEnumerable<string>> Suggest;
       public Action<CommandContext> Run;
     }
 
@@ -153,9 +152,66 @@ namespace TinyLib
       return sb.ToString();
     }
 
+    // ============================================================================================
+    // Usage and completion
+    // ============================================================================================
+
+    private static readonly Dictionary<string, Func<IEnumerable<string>>> _types =
+      new Dictionary<string, Func<IEnumerable<string>>>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Names a kind of value, so "&lt;name&gt;" in any mod's <see cref="Command.Usage"/> completes from the
+    /// list. Values may contain spaces. The list is asked for on every key typed, so keep it quick; return
+    /// null or nothing while there is none (no farm loaded). TinyLib has item, command and control.
+    /// </summary>
+    public static void RegisterType(string name, Func<IEnumerable<string>> values)
+    {
+      if (string.IsNullOrEmpty(name) || values == null) throw new ArgumentException("A type needs a name and values.");
+      _types[name] = values;
+    }
+
+    /// <summary>
+    /// Every way to write a usage, as lists of words and "&lt;values&gt;": "a [&lt;n&gt;] | b" gives "a &lt;n&gt;", "a", "b".
+    /// Reads from <paramref name="i"/> to the end or the "]" that closes this part.
+    /// </summary>
+    private static List<List<string>> ParseUsage(string usage, ref int i)
+    {
+      var done = new List<List<string>>();
+      var forms = new List<List<string>> { new List<string>() };
+      while (i < usage.Length && usage[i] != ']')
+      {
+        char c = usage[i];
+        if (c == ' ') i++;
+        else if (c == '|')
+        {
+          i++;
+          done.AddRange(forms);
+          forms = new List<List<string>> { new List<string>() };
+        }
+        else if (c == '[')
+        {
+          i++;
+          List<List<string>> inner = ParseUsage(usage, ref i);
+          i++; // the ]
+          inner.Add(new List<string>()); // left out
+          forms = forms.SelectMany(f => inner.Select(o => f.Concat(o).ToList())).ToList();
+        }
+        else
+        {
+          int end = c == '<' ? usage.IndexOf('>', i) + 1 : usage.IndexOfAny(new[] { ' ', '|', '[', ']', '<' }, i);
+          if (end <= 0) end = usage.Length;
+          string token = usage.Substring(i, end - i);
+          foreach (var f in forms) f.Add(token);
+          i = end;
+        }
+      }
+      done.AddRange(forms);
+      return done;
+    }
+
     /// <summary>
     /// What the typed line can become, without the "/", for Tab completion: command names, or after a
-    /// space the name with each of its <see cref="Command.Suggest"/> texts that fits.
+    /// space what the command's <see cref="Command.Usage"/> allows next.
     /// </summary>
     public static List<string> Complete(string partial)
     {
@@ -163,23 +219,63 @@ namespace TinyLib
       int space = partial.IndexOf(' ');
       if (space >= 0)
       {
-        string name = partial.Substring(0, space), typed = partial.Substring(space).TrimStart();
-        if (!_byName.TryGetValue(name, out var command) || command.Suggest == null) return new List<string>();
-        try
-        {
-          return command.Suggest().Where(s => s != null && s.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
-                        .Distinct().Select(s => name + " " + s).ToList();
-        }
-        catch (Exception ex) // a mod's code, called while drawing the console
-        {
-          MelonLoader.MelonLogger.Error($"Suggestions for /{command.Name} failed: {Describe(ex)}");
-          return new List<string>();
-        }
+        string name = partial.Substring(0, space), typed = partial.Substring(space + 1);
+        var found = new List<string>();
+        if (!_byName.TryGetValue(name, out var command)) return found;
+        int i = 0;
+        List<List<string>> forms = ParseUsage(command.Usage ?? "", ref i);
+        foreach (var form in forms) Match(form, 0, name + " ", typed, false, found);
+        if (found.Count == 0) // nothing starts with it: "flour" for Wheat Flour
+          foreach (var form in forms) Match(form, 0, name + " ", typed, true, found);
+        return found.Distinct().ToList();
       }
       return _all.SelectMany(c => new[] { c.Name }.Concat(c.Aliases))
                  .Where(n => n.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
                  .OrderBy(n => n.Length).ThenBy(n => n)
                  .ToList();
+    }
+
+    /// <summary>
+    /// Matches <paramref name="typed"/> with a form from its part <paramref name="at"/> on, and adds the lines
+    /// the part being typed can become. <paramref name="inside"/>: also values that only contain the text.
+    /// </summary>
+    private static void Match(List<string> form, int at, string before, string typed, bool inside, List<string> found)
+    {
+      if (at >= form.Count) return;
+      typed = typed.TrimStart();
+      string part = form[at];
+      IEnumerable<string> values = new[] { part };
+      if (part[0] == '<')
+      {
+        if (!_types.TryGetValue(part.Trim('<', '>'), out var list))
+        {
+          // A free value: nothing to offer. Skip it, a "quoted one" whole, once it's followed by a space.
+          bool quoted = false;
+          int end = 0;
+          for (; end < typed.Length && (quoted || typed[end] != ' '); end++)
+            if (typed[end] == '"') quoted = !quoted;
+          if (end < typed.Length) Match(form, at + 1, before + typed.Substring(0, end + 1), typed.Substring(end + 1), inside, found);
+          return;
+        }
+        try
+        {
+          values = list()?.ToList() ?? new List<string>();
+        }
+        catch (Exception ex) // a mod's code, called while drawing the console
+        {
+          MelonLoader.MelonLogger.Error($"The values of {part} failed: {Describe(ex)}");
+          return;
+        }
+      }
+      foreach (string v in values)
+      {
+        if (string.IsNullOrEmpty(v)) continue;
+        if (v.StartsWith(typed, StringComparison.OrdinalIgnoreCase) ||
+            inside && part[0] == '<' && v.IndexOf(typed, StringComparison.OrdinalIgnoreCase) >= 0)
+          found.Add(before + v);
+        else if (typed.StartsWith(v + " ", StringComparison.OrdinalIgnoreCase))
+          Match(form, at + 1, before + typed.Substring(0, v.Length + 1), typed.Substring(v.Length + 1), inside, found);
+      }
     }
 
     /// <summary>The line after Tab: as much as is certain, plus a space when only one thing fits.</summary>
@@ -195,7 +291,8 @@ namespace TinyLib
         while (i < a.Length && i < b.Length && char.ToLowerInvariant(a[i]) == char.ToLowerInvariant(b[i])) i++;
         return a.Substring(0, i);
       });
-      return common.Length + 1 > line.Length ? "/" + common : line;
+      common = "/" + common;
+      return common.Length > line.Length && common.StartsWith(line, StringComparison.OrdinalIgnoreCase) ? common : line;
     }
 
     /// <summary>
@@ -249,10 +346,13 @@ namespace TinyLib
 
     static Commands()
     {
+      RegisterType("command", () => _all.Select(c => c.Name));
+      RegisterType("control", () => Controls.List.Select(c => $"{c.Mod} {c.Id}"));
+      RegisterType("item", () => SaveManager.allLoadedItemsFromResources?.Where(i => i != null).Select(i => i.itemName));
+
       Register(new Command
       {
-        Name = "help", Aliases = new[] { "?" }, Usage = "[command]", Description = "Lists commands, or explains one.",
-        Suggest = () => _all.Select(c => c.Name),
+        Name = "help", Aliases = new[] { "?" }, Usage = "[<command>]", Description = "Lists commands, or explains one.",
         Run = ctx =>
         {
           string wanted = ctx.Arg(0)?.TrimStart('/');
@@ -273,7 +373,6 @@ namespace TinyLib
       Register(new Command
       {
         Name = "style", Usage = "[game | dark | unity]", Description = "Shows or sets the menu style.",
-        Suggest = () => Enum.GetNames(typeof(TinyLib.UI.MenuStyle)).Select(s => s.ToLowerInvariant()),
         Run = ctx =>
         {
           string wanted = ctx.Arg(0);
@@ -308,10 +407,8 @@ namespace TinyLib
       });
       Register(new Command
       {
-        Name = "controls", Aliases = new[] { "keys" }, Usage = "[reload | reset <mod> <id> | <mod> <id> <key>[,<alt>]]",
+        Name = "controls", Aliases = new[] { "keys" }, Usage = "[reload | reset <control> | <control> <key[,alt]>]",
         Description = "Lists every mod's controls, re-reads " + Controls.FilePath + ", resets one, or sets one (\"/controls TinyWander Water F\").",
-        Suggest = () => new[] { "reload" }.Concat(Controls.List.Select(c => $"{c.Mod} {c.Id}"))
-                                          .Concat(Controls.List.Select(c => $"reset {c.Mod} {c.Id}")),
         Run = ctx =>
         {
           string a = ctx.Arg(0);

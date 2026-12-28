@@ -80,13 +80,28 @@ public static class SelfTest
 
     // Commands: Tab completes names, then the arguments a command suggests (spaces allowed, any case).
     Func<string, string> Tab = line => string.Join("|", Commands.Complete(line));
-    Commands.Register(new Commands.Command { Name = "tabtest", Aliases = new[] { "tabalias" }, Run = ctx => { },
-      Suggest = () => new[] { "Wheat", "Wheat Flour", null, "Egg" } });
+    Commands.RegisterType("food", () => new[] { "Wheat", "Wheat Flour", null, "Egg" });
+    Commands.RegisterType("none", () => null);
+    Commands.Register(new Commands.Command { Name = "tabtest", Aliases = new[] { "tabalias" }, Run = ctx => { }, Usage = "<food> [<amount>]" });
     Check(Tab("/tabt") == "tabtest", "Tab on a name: " + Tab("/tabt"));
     Check(Tab("/tabtest ") == "tabtest Wheat|tabtest Wheat Flour|tabtest Egg", "Tab with no argument yet: " + Tab("/tabtest "));
     Check(Tab("/tabalias  wheat f") == "tabalias Wheat Flour", "Tab on an alias, an argument with a space: " + Tab("/tabalias  wheat f"));
     Check(Tab("/t x") == "" && Tab("/nosuch x") == "", "Tab without suggestions or command gives nothing");
     Check(Tab("/style d") == "style dark", "Tab on /style d: " + Tab("/style d"));
+    Check(Tab("/help tabte") == "help tabtest", "Tab on /help tabte: " + Tab("/help tabte"));
+    Check(Tab("/tabtest flour") == "tabtest Wheat Flour" && Commands.Fill("/tabtest flour") == "/tabtest Wheat Flour ", "Tab on the middle of a value: " + Tab("/tabtest flour"));
+    Check(Tab("/tabtest egg 5") == "" && Tab("/tabtest egg ") == "", "Tab on a free value gives nothing");
+
+    // Usage: words, <values>, [left out], a | b, nested.
+    Commands.Register(new Commands.Command { Name = "tabuse", Run = ctx => { },
+      Usage = "[stop | give <food> [to <who> [now]] | <n|+n> twice | <none> x]" });
+    Check(Tab("/tabuse ") == "tabuse stop|tabuse give", "usage, first words: " + Tab("/tabuse "));
+    Check(Tab("/tabuse give wheat f") == "tabuse give Wheat Flour", "usage, a value after a word: " + Tab("/tabuse give wheat f"));
+    Check(Tab("/tabuse give Wheat Flour t") == "tabuse give Wheat Flour to", "usage, a word after a value with a space: " + Tab("/tabuse give Wheat Flour t"));
+    Check(Tab("/tabuse give egg to \"A B\" ") == "tabuse give egg to \"A B\" now", "usage, after a quoted free value: " + Tab("/tabuse give egg to \"A B\" "));
+    Check(Tab("/tabuse +5 t") == "tabuse +5 twice", "usage, | inside < >: " + Tab("/tabuse +5 t"));
+    Commands.Register(new Commands.Command { Name = "tabbad", Run = ctx => { }, Usage = "[a <b | c] ] [" });
+    Check(Tab("/tabbad ") == "tabbad a", "a malformed usage doesn't throw or hang: " + Tab("/tabbad "));
 
     // Commands: what Tab fills in, and the popup's structure line and options.
     Check(Commands.Fill("/tabt") == "/tabtest " && Commands.Fill("/tabtest w") == "/tabtest Wheat"
@@ -95,7 +110,7 @@ public static class SelfTest
     string structure;
     Func<string, string> Hints = line => string.Join("|", Commands.Hint(line, 2, out structure)) + "#" + structure;
     Commands.Register(new Commands.Command { Name = "tabtwo", Usage = "<n>", Description = "Two.", Run = ctx => { } });
-    Check(Hints("/tabt") == "/tabtwo <n>|/tabtest #", "popup, several names: " + Hints("/tabt"));
+    Check(Hints("/tabt") == "/tabtwo <n>|/tabtest <food> [<amount>]#", "popup, several names: " + Hints("/tabt"));
     Check(Hints("/tabtw") == "#/tabtwo <n>\nTwo." && Hints("/tabtwo 5") == "#/tabtwo <n>\nTwo.", "popup, one command: " + Hints("/tabtw"));
     Check(Hints("/tabtest ").StartsWith("/tabtest Wheat|/tabtest Wheat Flour|...and 1 more#/tabtest"), "popup, arguments: " + Hints("/tabtest "));
     Check(Hints("/nosuch x") == "#" && Hints("hi") == "#" && Hints("") == "#", "no popup for unknown commands and chat");
