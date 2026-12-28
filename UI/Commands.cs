@@ -182,6 +182,45 @@ namespace TinyLib
                  .ToList();
     }
 
+    /// <summary>The line after Tab: as much as is certain, plus a space when only one thing fits.</summary>
+    public static string Fill(string line)
+    {
+      if (line == null || !line.StartsWith("/")) return line ?? "";
+      List<string> options = Complete(line);
+      if (options.Count == 0) return line;
+      if (options.Count == 1) return "/" + options[0] + " ";
+      string common = options.Aggregate((a, b) =>
+      {
+        int i = 0;
+        while (i < a.Length && i < b.Length && char.ToLowerInvariant(a[i]) == char.ToLowerInvariant(b[i])) i++;
+        return a.Substring(0, i);
+      });
+      return common.Length + 1 > line.Length ? "/" + common : line;
+    }
+
+    /// <summary>
+    /// The console popup for a line being typed: up to <paramref name="max"/> things that fit, and in
+    /// <paramref name="structure"/> the usage and description of its command (null while several could be meant).
+    /// </summary>
+    public static List<string> Hint(string line, int max, out string structure)
+    {
+      structure = null;
+      var rows = new List<string>();
+      if (line == null || !line.StartsWith("/")) return rows;
+      List<string> options = Complete(line);
+      int space = line.IndexOf(' ');
+      string name = space < 0 ? line.Substring(1) : line.Substring(1, space - 1);
+      if (space < 0 && options.Count == 1) name = options[0];
+      if (_byName.TryGetValue(name, out var command))
+        structure = $"/{name} {command.Usage}\n{command.Description}".TrimEnd();
+
+      if (space < 0) // names: each with its usage, except the one explained above them
+        options = options.Where(o => !o.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(o => $"{o} {_byName[o].Usage}").ToList();
+      foreach (string o in options.Take(max)) rows.Add("/" + o);
+      if (options.Count > max) rows.Add($"...and {options.Count - max} more");
+      return rows;
+    }
+
     private static string[] Split(string text)
     {
       var args = new List<string>();

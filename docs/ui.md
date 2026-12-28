@@ -160,8 +160,11 @@ Commands.Register(new Commands.Command
 - `ctx.Reply(text)` / `ctx.Error(text)` write to the console. `Commands.ListLines(lines, max)`
   formats a list with "...and N more".
 - `/help` lists every command with its `Usage` and `Description`; Tab completes names.
+- While a command is typed, a popup shows its `Usage`, `Description` and what fits, and faded text in the
+  box shows what Tab will fill in.
 - `Suggest` (optional) lets Tab complete what follows the name. Return every possible argument text, whole
   and with its spaces (`"reset Wheat Flour"`); the console keeps those that start with what's typed.
+  It's called on every key typed, so keep it quick.
 - Registering a name that exists replaces the old command.
 - An exception in `Run` is caught and shown as `Type: message`.
 - Lines typed without `/` go to `Commands.PlainTextHandler` (one handler, e.g. multiplayer chat). Return

@@ -88,6 +88,18 @@ public static class SelfTest
     Check(Tab("/t x") == "" && Tab("/nosuch x") == "", "Tab without suggestions or command gives nothing");
     Check(Tab("/style d") == "style dark", "Tab on /style d: " + Tab("/style d"));
 
+    // Commands: what Tab fills in, and the popup's structure line and options.
+    Check(Commands.Fill("/tabt") == "/tabtest " && Commands.Fill("/tabtest w") == "/tabtest Wheat"
+          && Commands.Fill("/tabtest wheat ") == "/tabtest Wheat Flour " && Commands.Fill("/tabtest x") == "/tabtest x"
+          && Commands.Fill("hi") == "hi", "Fill: " + Commands.Fill("/tabtest w"));
+    string structure;
+    Func<string, string> Hints = line => string.Join("|", Commands.Hint(line, 2, out structure)) + "#" + structure;
+    Commands.Register(new Commands.Command { Name = "tabtwo", Usage = "<n>", Description = "Two.", Run = ctx => { } });
+    Check(Hints("/tabt") == "/tabtwo <n>|/tabtest #", "popup, several names: " + Hints("/tabt"));
+    Check(Hints("/tabtw") == "#/tabtwo <n>\nTwo." && Hints("/tabtwo 5") == "#/tabtwo <n>\nTwo.", "popup, one command: " + Hints("/tabtw"));
+    Check(Hints("/tabtest ").StartsWith("/tabtest Wheat|/tabtest Wheat Flour|...and 1 more#/tabtest"), "popup, arguments: " + Hints("/tabtest "));
+    Check(Hints("/nosuch x") == "#" && Hints("hi") == "#" && Hints("") == "#", "no popup for unknown commands and chat");
+
     // JSON reader (pack.json): comments, trailing commas, escapes, numbers, key order.
     var json = Parse("{ // comment\n \"a\": [1, 2.5, -3e2,], /* block */ \"s\": \"x\\\"\\u0041\\n\", \"t\": true, \"n\": null, }") as Dictionary<string, object>;
     Check(json != null && string.Join(",", json.Keys) == "a,s,t,n", "JSON object keys in file order");
