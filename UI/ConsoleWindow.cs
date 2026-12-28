@@ -12,7 +12,7 @@ namespace TinyLib.UI
   /// <see cref="TinyUI.Console"/>; <see cref="Add"/> writes a line from any thread.
   ///
   /// Keys: ` toggles it, / opens it with "/" typed. In the box: Enter runs, Up/Down go through
-  /// history, Tab completes command names, Esc leaves the box.
+  /// history, Tab completes commands and their arguments, Esc leaves the box.
   /// </summary>
   public sealed class ConsoleWindow : TinyWindow
   {
@@ -320,10 +320,10 @@ namespace TinyLib.UI
       Commands.Execute(text, Add);
     }
 
-    /// <summary>Tab: completes the command name, or lists the options when several fit.</summary>
+    /// <summary>Tab: completes the command name or its arguments, or lists the options when several fit.</summary>
     private void Complete()
     {
-      if (!_input.StartsWith("/") || _input.Contains(" ")) return;
+      if (!_input.StartsWith("/")) return;
       List<string> options = Commands.Complete(_input);
       if (options.Count == 0) return;
       if (options.Count == 1)
@@ -338,7 +338,8 @@ namespace TinyLib.UI
         return a.Substring(0, i);
       });
       if (common.Length > _input.Length - 1) SetInput("/" + common);
-      Add(string.Join("   ", options.Select(o => "/" + o)), Commands.LogKind.Command);
+      Add(string.Join("   ", options.Take(30).Select(o => "/" + o)) + (options.Count > 30 ? $"   ...and {options.Count - 30} more" : ""),
+          Commands.LogKind.Command);
     }
 
     private void SetInput(string text)

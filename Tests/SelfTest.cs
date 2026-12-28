@@ -78,6 +78,16 @@ public static class SelfTest
     Commands.Execute("/tt", (text, kind) => kinds.Add(kind));
     Check(kinds.Contains(Commands.LogKind.Error), "old alias /tt is gone after /t was replaced");
 
+    // Commands: Tab completes names, then the arguments a command suggests (spaces allowed, any case).
+    Func<string, string> Tab = line => string.Join("|", Commands.Complete(line));
+    Commands.Register(new Commands.Command { Name = "tabtest", Aliases = new[] { "tabalias" }, Run = ctx => { },
+      Suggest = () => new[] { "Wheat", "Wheat Flour", null, "Egg" } });
+    Check(Tab("/tabt") == "tabtest", "Tab on a name: " + Tab("/tabt"));
+    Check(Tab("/tabtest ") == "tabtest Wheat|tabtest Wheat Flour|tabtest Egg", "Tab with no argument yet: " + Tab("/tabtest "));
+    Check(Tab("/tabalias  wheat f") == "tabalias Wheat Flour", "Tab on an alias, an argument with a space: " + Tab("/tabalias  wheat f"));
+    Check(Tab("/t x") == "" && Tab("/nosuch x") == "", "Tab without suggestions or command gives nothing");
+    Check(Tab("/style d") == "style dark", "Tab on /style d: " + Tab("/style d"));
+
     // JSON reader (pack.json): comments, trailing commas, escapes, numbers, key order.
     var json = Parse("{ // comment\n \"a\": [1, 2.5, -3e2,], /* block */ \"s\": \"x\\\"\\u0041\\n\", \"t\": true, \"n\": null, }") as Dictionary<string, object>;
     Check(json != null && string.Join(",", json.Keys) == "a,s,t,n", "JSON object keys in file order");

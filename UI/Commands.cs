@@ -27,6 +27,11 @@ namespace TinyLib
       /// <summary>Arguments shown in /help, e.g. "&lt;item&gt; [amount]".</summary>
       public string Usage = "";
       public string Description = "";
+      /// <summary>
+      /// Optional, for Tab: everything that can follow the name, e.g. "on", "off" or "reset Wheat Flour".
+      /// Each is the whole argument text (spaces allowed); the console keeps those starting with what's typed.
+      /// </summary>
+      public Func<IEnumerable<string>> Suggest;
       public Action<CommandContext> Run;
     }
 
@@ -148,10 +153,29 @@ namespace TinyLib
       return sb.ToString();
     }
 
-    /// <summary>Command names starting with what's typed, for Tab completion.</summary>
+    /// <summary>
+    /// What the typed line can become, without the "/", for Tab completion: command names, or after a
+    /// space the name with each of its <see cref="Command.Suggest"/> texts that fits.
+    /// </summary>
     public static List<string> Complete(string partial)
     {
       partial = (partial ?? "").TrimStart('/');
+      int space = partial.IndexOf(' ');
+      if (space >= 0)
+      {
+        string name = partial.Substring(0, space), typed = partial.Substring(space).TrimStart();
+        if (!_byName.TryGetValue(name, out var command) || command.Suggest == null) return new List<string>();
+        try
+        {
+          return command.Suggest().Where(s => s != null && s.StartsWith(typed, StringComparison.OrdinalIgnoreCase))
+                        .Distinct().Select(s => name + " " + s).ToList();
+        }
+        catch (Exception ex) // a mod's code, called while drawing the console
+        {
+          MelonLoader.MelonLogger.Error($"Suggestions for /{command.Name} failed: {Describe(ex)}");
+          return new List<string>();
+        }
+      }
       return _all.SelectMany(c => new[] { c.Name }.Concat(c.Aliases))
                  .Where(n => n.StartsWith(partial, StringComparison.OrdinalIgnoreCase))
                  .OrderBy(n => n.Length).ThenBy(n => n)
@@ -189,6 +213,7 @@ namespace TinyLib
       Register(new Command
       {
         Name = "help", Aliases = new[] { "?" }, Usage = "[command]", Description = "Lists commands, or explains one.",
+        Suggest = () => _all.Select(c => c.Name),
         Run = ctx =>
         {
           string wanted = ctx.Arg(0)?.TrimStart('/');
@@ -209,6 +234,7 @@ namespace TinyLib
       Register(new Command
       {
         Name = "style", Usage = "[game | dark | unity]", Description = "Shows or sets the menu style.",
+        Suggest = () => Enum.GetNames(typeof(TinyLib.UI.MenuStyle)).Select(s => s.ToLowerInvariant()),
         Run = ctx =>
         {
           string wanted = ctx.Arg(0);
@@ -245,6 +271,8 @@ namespace TinyLib
       {
         Name = "controls", Aliases = new[] { "keys" }, Usage = "[reload | reset <mod> <id> | <mod> <id> <key>[,<alt>]]",
         Description = "Lists every mod's controls, re-reads " + Controls.FilePath + ", resets one, or sets one (\"/controls TinyWander Water F\").",
+        Suggest = () => new[] { "reload" }.Concat(Controls.List.Select(c => $"{c.Mod} {c.Id}"))
+                                          .Concat(Controls.List.Select(c => $"reset {c.Mod} {c.Id}")),
         Run = ctx =>
         {
           string a = ctx.Arg(0);
