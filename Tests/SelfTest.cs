@@ -108,11 +108,14 @@ public static class SelfTest
           && Commands.Fill("/tabtest wheat ") == "/tabtest Wheat Flour " && Commands.Fill("/tabtest x") == "/tabtest x"
           && Commands.Fill("hi") == "hi", "Fill: " + Commands.Fill("/tabtest w"));
     string structure;
-    Func<string, string> Hints = line => string.Join("|", Commands.Hint(line, 2, out structure)) + "#" + structure;
+    List<string> picks;
+    Func<string, string> Hints = line => string.Join("|", Commands.Hint(line, out picks, out structure)) + "#" + structure;
     Commands.Register(new Commands.Command { Name = "tabtwo", Usage = "<n>", Description = "Two.", Run = ctx => { } });
     Check(Hints("/tabt") == "/tabtwo <n>|/tabtest <food> [<amount>]#", "popup, several names: " + Hints("/tabt"));
     Check(Hints("/tabtw") == "#/tabtwo <n>\nTwo." && Hints("/tabtwo 5") == "#/tabtwo <n>\nTwo.", "popup, one command: " + Hints("/tabtw"));
-    Check(Hints("/tabtest ").StartsWith("/tabtest Wheat|/tabtest Wheat Flour|...and 1 more#/tabtest"), "popup, arguments: " + Hints("/tabtest "));
+    Check(Hints("/tabtest ").StartsWith("/tabtest Wheat|/tabtest Wheat Flour|/tabtest Egg#/tabtest"), "popup, arguments: " + Hints("/tabtest "));
+    Commands.Hint("/tabt", out picks, out structure);
+    Check(string.Join("|", picks) == "/tabtwo |/tabtest ", "popup, picking a name leaves out its usage: " + string.Join("|", picks));
     Check(Hints("/nosuch x") == "#" && Hints("hi") == "#" && Hints("") == "#", "no popup for unknown commands and chat");
 
     // JSON reader (pack.json): comments, trailing commas, escapes, numbers, key order.

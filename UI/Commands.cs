@@ -296,12 +296,14 @@ namespace TinyLib
     }
 
     /// <summary>
-    /// The console popup for a line being typed: up to <paramref name="max"/> things that fit, and in
-    /// <paramref name="structure"/> the usage and description of its command (null while several could be meant).
+    /// The console popup for a line being typed: what fits, as shown, with in <paramref name="lines"/> the line
+    /// each one gives when picked. <paramref name="structure"/> is the usage and description of its command
+    /// (null while several could be meant).
     /// </summary>
-    public static List<string> Hint(string line, int max, out string structure)
+    public static List<string> Hint(string line, out List<string> lines, out string structure)
     {
       structure = null;
+      lines = new List<string>();
       var rows = new List<string>();
       if (line == null || !line.StartsWith("/")) return rows;
       List<string> options = Complete(line);
@@ -312,9 +314,12 @@ namespace TinyLib
         structure = $"/{name} {command.Usage}\n{command.Description}".TrimEnd();
 
       if (space < 0) // names: each with its usage, except the one explained above them
-        options = options.Where(o => !o.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(o => $"{o} {_byName[o].Usage}").ToList();
-      foreach (string o in options.Take(max)) rows.Add("/" + o);
-      if (options.Count > max) rows.Add($"...and {options.Count - max} more");
+        options.RemoveAll(o => o.Equals(name, StringComparison.OrdinalIgnoreCase));
+      foreach (string o in options)
+      {
+        lines.Add("/" + o + " ");
+        rows.Add(space < 0 ? $"/{o} {_byName[o].Usage}" : "/" + o);
+      }
       return rows;
     }
 
@@ -363,7 +368,7 @@ namespace TinyLib
                       (c.Aliases.Length > 0 ? "\n  Also: " + string.Join(", ", c.Aliases.Select(a => "/" + a)) : ""));
             return;
           }
-          var sb = new StringBuilder("Commands (Tab completes, Up/Down for history):");
+          var sb = new StringBuilder("Commands (Tab completes, Up/Down for history or, while typing, the suggestions):");
           foreach (var c in _all)
             sb.Append($"\n  /{c.Name} {c.Usage}  -  {c.Description}");
           ctx.Reply(sb.ToString());

@@ -160,7 +160,8 @@ Commands.Register(new Commands.Command
   formats a list with "...and N more".
 - `/help` lists every command with its `Usage` and `Description`; Tab completes names.
 - While a command is typed, a popup shows its `Usage`, `Description` and what fits, and faded text in the
-  box shows what Tab will fill in.
+  box shows what Tab will fill in. Up/Down pick from the popup once something is typed, and Tab or Enter
+  takes the picked one; with an empty box (or just "/") they go through history.
 - `Usage` is also what Tab and the popup complete from, so write it the same way in every mod:
 
   | In `Usage` | Means | Tab |
