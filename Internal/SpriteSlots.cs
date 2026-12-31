@@ -6,7 +6,7 @@ using Object = UnityEngine.Object;
 
 namespace TinyLib.Internal
 {
-  internal enum SpriteKind { Item, Plant, Tree, TreeShadow }
+  internal enum SpriteKind { Item, Plant, Tree, TreeShadow, Building }
 
   /// <summary>
   /// One custom sprite: where its texture comes from, and every place it was put.

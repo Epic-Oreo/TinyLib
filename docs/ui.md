@@ -42,6 +42,26 @@ TinyUI.AddSettingsSection("My Mod", () =>
 });
 ```
 
+## A guide book page
+
+Tell players how your mod works. The **Guide Book** lists every mod's pages. Players open it
+from the title screen, the Esc pause menu or the TinyT menu:
+
+```csharp
+// In OnInitializeMelon:
+TinyUI.AddGuidePage("My Mod", "Growing maples",
+  "Plant a sapling and water it.\n\nOnce it is grown, put a tap on it to collect sap.");
+```
+
+Add the id or English name of any item as a fourth argument to show its picture on the page:
+`"Maple Syrup"`, or your own item's id.
+
+Pages are grouped by mod name, in the order you add them. Text wraps and scrolls, and `\n` starts a new
+line. A line in capitals (`HOW TO GROW`, or `KEYS (by default)`) becomes a heading, and `- ` a bullet.
+
+You don't need a page for your crops' numbers: **All crops** in the Guide Book lists every plant that
+has a seed, with prices, times and yields, straight from the game's data and your mod's.
+
 ## A window
 
 ```csharp
@@ -139,6 +159,27 @@ Commands.Register(new Commands.Command
 - `ctx.Reply(text)` / `ctx.Error(text)` write to the console. `Commands.ListLines(lines, max)`
   formats a list with "...and N more".
 - `/help` lists every command with its `Usage` and `Description`; Tab completes names.
+- While a command is typed, a popup shows its `Usage`, `Description` and what fits, and faded text in the
+  box shows what Tab will fill in. Up/Down pick from the popup once something is typed, and Tab or Enter
+  takes the picked one; with an empty box (or just "/") they go through history.
+- `Usage` is also what Tab and the popup complete from, so write it the same way in every mod:
+
+  | In `Usage` | Means | Tab |
+  |---|---|---|
+  | `all` | the word itself | completes it |
+  | `<item>` | a value of a known type | completes from the type's list |
+  | `<amount>` | any other value | nothing to complete |
+  | `[ ... ]` | can be left out | |
+  | `a \| b` | one or the other | offers both |
+
+  For example `"<item> [<amount>]"` or `"[stop | name <name>]"`. An optional value is `[<amount>]`;
+  `[amount]` would be the word "amount".
+- TinyLib has the types `item`, `command` and `control` (`<mod> <id>`); TinyUtility adds `plant`, `guy` and
+  `guytype`. Add your own, for every mod to use:
+  `Commands.RegisterType("charter", () => Charters.Select(c => c.Id));`. The list is asked for on every key
+  typed, so keep it quick.
+- Values can contain spaces (`/give Wheat Flour 5`) and are filled in without quotes, so such a value can be
+  more than one of `ctx.Args`.
 - Registering a name that exists replaces the old command.
 - An exception in `Run` is caught and shown as `Type: message`.
 - Lines typed without `/` go to `Commands.PlainTextHandler` (one handler, e.g. multiplayer chat). Return
@@ -199,7 +240,7 @@ Values are Unity `KeyCode` names (any case), one or two separated by a comma; `"
 key. A name that isn't a key is warned about in the log, and that control uses its defaults. After editing
 the file with the game running, type `/controls reload`.
 
-**Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key>[,<alt>]`
+**Console:** `/controls` lists every control as `<mod> <id>: keys`; `/controls <mod> <id> <key[,alt]>`
 sets one (`/controls TinyWander Water K`); `/controls reset <mod> <id>`; `/controls reload`.
 
 The left and right mouse buttons can't be chosen in Settings (they click the menu and work the farm); other
@@ -231,3 +272,11 @@ VersionDisplay.Add("My Mod", Info.Version);   // shows "My Mod v 1.0.0"
 
 Call it once. Lines show in the order mods add them, below TinyLib's own, in the game's version-text
 font, and fade with the menu. They only show on the main menu, not on a farm.
+
+## Mods list
+
+Under the version lines, a **[ Mods (n) ]** button opens the Mods window: every loaded mod with its
+version and author, and what its content packs add (items, plants, recipes, machines). JSON packs
+are listed after them. The same window opens from Settings (the cog), and in code
+with `TinyUI.Mods.Open = true`. Nothing to register: name, version and author come from your
+`MelonInfo` attribute.

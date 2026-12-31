@@ -79,7 +79,7 @@ namespace TinyLib.Internal
         }
         catch (Exception ex)
         {
-          Diag.Error($"Modification of '{mod.Target}' ({mod.Pack.Id}: {mod.What}) failed: {ex}");
+          Diag.Error($"Modification of '{mod.Target}' ({mod.Pack.Id}: {mod.What}) failed: {Commands.Describe(ex)}");
         }
       }
     }
@@ -131,6 +131,25 @@ namespace TinyLib.Internal
         item.UpdateSetValue();
         if (item.itemSetValue != before)
           Diag.Msg($"'{item.itemName}' value {before} -> {item.itemSetValue} (its ingredients changed)");
+      }
+    }
+
+    /// <summary>CustomItemDefinition.ValueFromItem: another item's sell value x a multiplier, through the game's own itemToSetValueFrom.</summary>
+    private static void PriceFromItems()
+    {
+      foreach (var entry in ItemEntries)
+      {
+        var def = entry.Def;
+        if (string.IsNullOrEmpty(def.ValueFromItem)) continue;
+        Item item = FindItem(entry.FullId);
+        Item from = ResolveItem(entry.Pack, def.ValueFromItem, $"the price of '{entry.FullId}'");
+        if (item == null || from == null) continue;
+        int baseValue = from.setValueViaItem ? from.itemSetValue : from.value; // what Manager.SellItem pays
+        item.setValueViaItem = true;
+        item.itemToSetValueFrom = from;
+        item.itemValueMultiplier = def.ValueMultiplier;
+        item.itemSetValue = (int)Math.Round(baseValue * def.ValueMultiplier, MidpointRounding.AwayFromZero);
+        Diag.Msg($"'{item.itemName}' value {item.itemSetValue} ({from.itemName} {baseValue} x {def.ValueMultiplier})");
       }
     }
 

@@ -48,6 +48,30 @@ namespace TinyLib
     /// </summary>
     public static UnityEngine.GameObject DropTemplate(Item item) => ContentRegistry.TemplateFor(item);
 
+    /// <summary>Every custom machine (CustomMachineDefinition) that has been built so far.</summary>
+    public static IReadOnlyList<BuildingData> CustomMachines => ContentRegistry.BuiltMachines;
+
+    /// <summary>
+    /// For mods that read a crafting class's static recipe lists (Oven.availableRecipes...) from
+    /// outside the machine: while the returned object isn't disposed, those statics hold
+    /// <paramref name="machine"/>'s own lists. Once custom machines exist, every crafting building
+    /// has its own lists, so without this you may get another building's. Use with "using".
+    /// </summary>
+    public static System.IDisposable MachineRecipeScope(UnityEngine.Component machine) =>
+      MachineRecipes.Installed ? MachineRecipes.Scope(machine) : NoScope.Instance;
+
+    private sealed class NoScope : System.IDisposable
+    {
+      public static readonly NoScope Instance = new NoScope();
+      public void Dispose() { }
+    }
+
+    /// <summary>
+    /// Every custom item, plant, machine, animal and recipe as "kind:id", for a multiplayer mod to check
+    /// that two players have the same content. Complete once <see cref="IsBuilt"/>.
+    /// </summary>
+    public static IEnumerable<string> ContentIds() => ContentRegistry.ContentIds();
+
     /// <summary>True once the custom content has been built (the game has loaded its content).</summary>
     public static bool IsBuilt => ContentRegistry.IsBuilt;
   }

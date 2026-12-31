@@ -12,7 +12,8 @@ namespace TinyLib.UI
   /// <see cref="TinyUI.Console"/>; <see cref="Add"/> writes a line from any thread.
   ///
   /// Keys: ` toggles it, / opens it with "/" typed. In the box: Enter runs, Up/Down go through
-  /// history, Tab completes command names, Esc leaves the box.
+  /// history or, once something is typed, the popup (Tab or Enter then takes the picked one), Tab completes commands and their arguments, Esc leaves the box.
+  /// While a command is typed, a popup shows its usage and what fits, and faded text what Tab fills in.
   /// </summary>
   public sealed class ConsoleWindow : TinyWindow
   {
@@ -49,6 +50,33 @@ namespace TinyLib.UI
     private bool _cursorToEnd;
     private int _slashFixFrames;
     private bool _showLogs = true;
+
+    // What the popup shows for _hintFor; worked out only when the input changes.
+    private const int MaxHints = 10;
+    private string _hintFor, _structure, _filled = "";
+    private List<string> _hints = new List<string>(), _hintLines = new List<string>();
+    private int _picked = -1, _topHint; // the row picked with Up/Down (-1 none), and the first one in view
+    private bool _typed; // the player typed what's in the box: Up/Down pick from the popup instead of history
+    private GUIStyle _ghostStyle;
+
+    // The lines as drawn, rebuilt on a Layout event when the log, the filter or the skin changes. Only the
+    // lines in view are laid out: 400 word-wrapped labels measured twice a frame were the console's whole cost.
+    private sealed class Shown
+    {
+      public string Text;
+      public GUIStyle Style;
+      public float Height = -1f; // measured at _measuredWidth; -1 not yet
+    }
+
+    private const float Overscan = 40f;
+    private readonly List<Shown> _shown = new List<Shown>();
+    private readonly GUIContent _measure = new GUIContent();
+    private int _shownVersion = -1;
+    private bool _shownLogs;
+    private GUISkin _shownSkin;
+    private float _lineWidth, _measuredWidth;
+    private int _from, _to; // the lines laid out this frame (fixed at Layout so every event draws the same)
+    private float _gapAbove, _gapBelow;
 
     // Line styles, rebuilt when the skin changes.
     private GUISkin _stylesFor;
@@ -153,29 +181,38 @@ namespace TinyLib.UI
       if (GUILayout.Button("Copy", GUILayout.ExpandWidth(false))) GUIUtility.systemCopyBuffer = AllText();
       GUILayout.EndHorizontal();
 
-      List<Line> lines;
-      lock (LinesLock) lines = new List<Line>(_lines);
-
+      bool layout = Event.current.type == EventType.Layout;
+      if (layout) RefreshShown();
       _list.Begin();
-      foreach (var line in lines)
+      if (layout) PlanLines();
+      if (_gapAbove > 0f) GUILayout.Space(_gapAbove);
+      for (int i = _from; i < _to && i < _shown.Count; i++)
       {
-        if (!_showLogs && line.Kind != Commands.LogKind.Command && line.Kind != Commands.LogKind.Input) continue;
-        string text = line.Repeat > 1 ? $"{line.Text}  (x{line.Repeat})" : line.Text;
-        GUILayout.Label(line.Kind == Commands.LogKind.Input ? "> " + text : text, _styles[line.Kind]);
+        GUILayout.Label(_shown[i].Text, _shown[i].Style);
+        if (Event.current.type == EventType.Repaint) _lineWidth = GUILayoutUtility.GetLastRect().width;
       }
+      if (_gapBelow > 0f) GUILayout.Space(_gapBelow);
       _list.End();
 
       GUILayout.BeginHorizontal();
       GUI.SetNextControlName(InputControlName);
+      string before = _input;
       _input = GUILayout.TextField(_input ?? "");
+      Rect field = GUILayoutUtility.GetLastRect(); // only right on Repaint
       if (_slashFixFrames > 0)
       {
         _slashFixFrames--;
         if (_input.StartsWith("//")) _input = _input.Substring(1);
       }
+      if (_input != before)
+      {
+        _typed = HasText(_input);
+        _historyIndex = -1;
+      }
       if (GUILayout.Button("Send", GUILayout.ExpandWidth(false)))
         Submit(_input);
       GUILayout.EndHorizontal();
+      if (Event.current.type == EventType.Repaint && GUI.GetNameOfFocusedControl() == InputControlName) DrawHints(field);
 
       if (_focusNext)
       {
@@ -191,6 +228,121 @@ namespace TinyLib.UI
       }
     }
 
+    /// <summary>The popup over the end of the log, and the faded rest of the line in the box. Repaint only: it takes no clicks.</summary>
+    private void DrawHints(Rect field)
+    {
+      UpdateHints();
+      string fill = _picked >= 0 ? _hintLines[_picked] : _filled;
+      string ghost = fill.StartsWith(_input, StringComparison.OrdinalIgnoreCase) ? fill.Substring(_input.Length) : "";
+      if (ghost.Trim().Length > 0)
+      {
+        float x = GUI.skin.textField.GetCursorPixelPosition(field, new GUIContent(_input), _input.Length).x;
+        var rest = new Rect(x, field.y, field.xMax - x, field.height);
+        // A line too long for the box is scrolled, so its end isn't where we'd draw.
+        if (_ghostStyle.CalcSize(new GUIContent(ghost)).x <= rest.width) _ghostStyle.Draw(rest, ghost, false, false, false, false);
+      }
+
+      if (_structure == null && _hints.Count == 0) return;
+      GUIStyle box = GUI.skin.box, head = _styles[Commands.LogKind.Command], row = _styles[Commands.LogKind.Info];
+      var lines = new List<KeyValuePair<GUIStyle, GUIContent>>();
+      void Add(GUIStyle style, string text) => lines.Add(new KeyValuePair<GUIStyle, GUIContent>(style, new GUIContent(text)));
+      if (_structure != null) Add(head, _structure);
+      for (int i = _topHint; i < _hints.Count && i < _topHint + MaxHints; i++)
+        Add(i == _picked ? head : row, (i == _picked ? "> " : "") + _hints[i]);
+      if (_hints.Count > MaxHints) Add(row, _picked >= 0 ? $"({_picked + 1} of {_hints.Count})" : $"...and {_hints.Count - MaxHints} more");
+
+      float width = field.width - box.padding.horizontal;
+      float height = lines.Sum(l => l.Key.CalcHeight(l.Value, width)) + box.padding.vertical;
+      var popup = new Rect(field.x, field.y - height - 2f, field.width, height);
+      for (int i = 0; i < 4; i++) box.Draw(popup, false, false, false, false); // Unity's own box is see-through: layer it over the log
+      float y = popup.y + box.padding.top;
+      foreach (var l in lines)
+      {
+        float h = l.Key.CalcHeight(l.Value, width);
+        l.Key.Draw(new Rect(popup.x + box.padding.left, y, width, h), l.Value, false, false, false, false);
+        y += h;
+      }
+    }
+
+    /// <summary>Works out the popup for what's in the box now, if that changed; nothing is picked then.</summary>
+    private void UpdateHints()
+    {
+      if (_hintFor == _input) return;
+      _hintFor = _input;
+      _hints = Commands.Hint(_input, out _hintLines, out _structure);
+      _filled = Commands.Fill(_input);
+      _picked = -1;
+      _topHint = 0;
+    }
+
+    /// <summary>Moves the picked row up or down, around the ends, and scrolls it into view.</summary>
+    private void Pick(int step)
+    {
+      if (_hints.Count == 0) return;
+      _picked = _picked < 0 ? (step > 0 ? 0 : _hints.Count - 1) : (_picked + step + _hints.Count) % _hints.Count;
+      _topHint = Mathf.Clamp(_topHint, _picked - MaxHints + 1, _picked);
+    }
+
+    /// <summary>More than the "/" the console opens with.</summary>
+    private static bool HasText(string input) => input.Trim('/', ' ').Length > 0;
+
+    /// <summary>Rebuilds the drawn lines if the log, the filter or the skin changed, and measures them once the width is known.</summary>
+    private void RefreshShown()
+    {
+      if (_lineWidth > 0f && Math.Abs(_lineWidth - _measuredWidth) > 0.5f)
+      {
+        _measuredWidth = _lineWidth;
+        foreach (var s in _shown) s.Height = -1f;
+      }
+      if (_shownVersion != _version || _shownLogs != _showLogs || _shownSkin != _stylesFor)
+      {
+        lock (LinesLock)
+        {
+          _shownVersion = _version;
+          _shown.Clear();
+          foreach (var line in _lines)
+          {
+            if (!_showLogs && line.Kind != Commands.LogKind.Command && line.Kind != Commands.LogKind.Input) continue;
+            string text = line.Repeat > 1 ? $"{line.Text}  (x{line.Repeat})" : line.Text;
+            _shown.Add(new Shown { Text = line.Kind == Commands.LogKind.Input ? "> " + text : text, Style = _styles[line.Kind] });
+          }
+        }
+        _shownLogs = _showLogs;
+        _shownSkin = _stylesFor;
+      }
+      if (_measuredWidth <= 0f) return;
+      foreach (var s in _shown)
+      {
+        if (s.Height >= 0f) continue;
+        _measure.text = s.Text;
+        s.Height = s.Style.CalcHeight(_measure, _measuredWidth);
+      }
+    }
+
+    /// <summary>Which lines to lay out this frame: those in view, with a space for the rest above and below.</summary>
+    private void PlanLines()
+    {
+      _gapAbove = _gapBelow = 0f;
+      _from = 0;
+      _to = _shown.Count;
+      // Until a repaint gave the width and the view height: everything, like before.
+      if (_measuredWidth <= 0f || _list.ViewHeight <= 0f) return;
+
+      float total = 0f;
+      foreach (var s in _shown) total += s.Height;
+      float top = Mathf.Clamp(_list.ScrollY, 0f, Mathf.Max(0f, total - _list.ViewHeight)) - Overscan;
+      float bottom = top + _list.ViewHeight + 2f * Overscan;
+
+      float y = 0f;
+      int i = 0;
+      for (; i < _shown.Count && y + _shown[i].Height < top; i++) y += _shown[i].Height;
+      _from = i;
+      _gapAbove = y;
+      for (; i < _shown.Count && y <= bottom; i++) y += _shown[i].Height;
+      _to = i;
+      _gapBelow = total - y;
+    }
+
     /// <summary>Enter, Up/Down, Tab and Esc in the input box. Runs before the box sees the key.</summary>
     private void HandleKeys()
     {
@@ -200,20 +352,23 @@ namespace TinyLib.UI
       // Tab and Enter also come as character events; eat those so they don't reach the box.
       if (e.character == '\t' || e.character == '\n') { e.Use(); return; }
 
+      UpdateHints();
       switch (e.keyCode)
       {
         case KeyCode.Return:
         case KeyCode.KeypadEnter:
-          Submit(_input);
+          if (_picked >= 0) TakeHint(); else Submit(_input);
           e.Use();
           break;
         case KeyCode.UpArrow:
+          if (_typed) { Pick(-1); e.Use(); break; }
           if (_history.Count == 0) break;
           _historyIndex = _historyIndex < 0 ? _history.Count - 1 : Math.Max(0, _historyIndex - 1);
           SetInput(_history[_historyIndex]);
           e.Use();
           break;
         case KeyCode.DownArrow:
+          if (_typed) { Pick(1); e.Use(); break; }
           if (_historyIndex < 0) break;
           _historyIndex++;
           if (_historyIndex >= _history.Count) { _historyIndex = -1; SetInput(""); }
@@ -221,7 +376,7 @@ namespace TinyLib.UI
           e.Use();
           break;
         case KeyCode.Tab:
-          Complete();
+          TakeHint();
           e.Use();
           break;
         case KeyCode.Escape:
@@ -243,30 +398,18 @@ namespace TinyLib.UI
       Commands.Execute(text, Add);
     }
 
-    /// <summary>Tab: completes the command name, or lists the options when several fit.</summary>
-    private void Complete()
+    /// <summary>Puts the picked row in the box, or without one what Tab can fill in.</summary>
+    private void TakeHint()
     {
-      if (!_input.StartsWith("/") || _input.Contains(" ")) return;
-      List<string> options = Commands.Complete(_input);
-      if (options.Count == 0) return;
-      if (options.Count == 1)
-      {
-        SetInput("/" + options[0] + " ");
-        return;
-      }
-      string common = options.Aggregate((a, b) =>
-      {
-        int i = 0;
-        while (i < a.Length && i < b.Length && char.ToLowerInvariant(a[i]) == char.ToLowerInvariant(b[i])) i++;
-        return a.Substring(0, i);
-      });
-      if (common.Length > _input.Length - 1) SetInput("/" + common);
-      Add(string.Join("   ", options.Select(o => "/" + o)), Commands.LogKind.Command);
+      SetInput(_picked >= 0 ? _hintLines[_picked] : _filled);
+      _typed = HasText(_input);
+      _historyIndex = -1;
     }
 
     private void SetInput(string text)
     {
       _input = text;
+      _typed = false;
       _cursorToEnd = true;
     }
 
@@ -296,6 +439,11 @@ namespace TinyLib.UI
         s.normal.textColor = s.hover.textColor = s.active.textColor = color;
         return s;
       }
+
+      _ghostStyle = new GUIStyle(GUI.skin.textField);
+      _ghostStyle.normal.background = null;
+      _ghostStyle.padding.left = _ghostStyle.padding.right = 0;
+      _ghostStyle.normal.textColor = new Color(0.5f, 0.5f, 0.5f, 0.8f);
 
       // Darker colours on the cream game skin, lighter ones on the dark skins.
       _styles[Commands.LogKind.Info] = Make(dark ? new Color(0.85f, 0.85f, 0.85f) : new Color(0.25f, 0.24f, 0.2f), FontStyle.Normal);

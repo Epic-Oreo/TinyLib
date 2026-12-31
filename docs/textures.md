@@ -10,6 +10,9 @@ builds the content (Unity is ready by then), and again when textures are reloade
 | `pack.EmbeddedTexture("Assets/x.png")` | A PNG embedded in your DLL (`<EmbeddedResource Include="Assets\**\*.png" />`). The path is the file's path in the project. |
 | `TextureSources.FromPng(path)` | A PNG on disk. Relative paths are from the game's `Mods` folder. |
 | `TextureSources.FromAscii(name, palette, rows...)` | Pixel art written in code: one string per row (top first), one character per pixel, `.` and space transparent. |
+| `TextureSources.FromItemIcon(itemId)` | A copy of an item's icon (game or mod item). |
+| `TextureSources.Overlay(under, over)` | `over` drawn on `under`, lined up bottom-left, e.g. a badge on an item icon. |
+| `TextureSources.Tint(source, color)` | Every pixel multiplied by `color`, alpha kept, e.g. a smoky-brown copy of a game icon as a placeholder. |
 | `TextureSources.OnCanvas(source, w, h, x, y)` | Puts a texture on a bigger transparent canvas, top-left at (x, y) like an image editor. Used to line up tree layers. |
 | `TextureSources.Blank()` | 1×1 transparent. |
 | `TextureSources.Hex("ffc93c")` | A colour (`ColorUtility` is stripped from this game). |
@@ -33,6 +36,8 @@ Texture = TextureSources.FromAscii("Berry", palette,
 ```
 
 ## Making art that fits
+
+Blank PNGs at these sizes are in [templates/](templates/README.md).
 
 TinyLib copies the game's pixels-per-unit (16) and pivots, and rounds pivots to whole pixels. Your
 art still needs to look like the game's:

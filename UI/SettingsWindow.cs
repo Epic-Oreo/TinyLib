@@ -17,6 +17,9 @@ namespace TinyLib.UI
 
     protected override void DrawContent()
     {
+      if (GUILayout.Button(TinyUI.Mods.Open ? "Close Mods" : TinyUI.Mods.MenuButtonLabel))
+        TinyUI.Mods.Toggle();
+
       var console = TinyUI.Console;
       if (GUILayout.Button(console.Open ? "Close Console" : console.MenuButtonLabel))
         console.Toggle();
@@ -36,6 +39,12 @@ namespace TinyLib.UI
       int problems = DevTools.ProblemCount;
       if (problems > 0)
         GUILayout.Label($"TinyLib has {problems} warning(s)/error(s): /report in the console.", TinyUI.SmallLabel);
+
+      GUILayout.Space(4);
+      GUILayout.Label("Machines", TinyUI.HeaderLabel);
+      bool one = Internal.ContentRegistry.OneMenuAtATime;
+      if (GUILayout.Toggle(one, " One building menu at a time") != one)
+        Internal.ContentRegistry.OneMenuAtATime = !one;
 
       GUILayout.Space(4);
       GUILayout.Label("Controls", TinyUI.HeaderLabel);

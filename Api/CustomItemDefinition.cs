@@ -41,6 +41,16 @@ namespace TinyLib
     public float ValueFromIngredients = 0f;
 
     /// <summary>
+    /// Price it from another item (id, the game's or a mod's): that item's sell value x
+    /// <see cref="ValueMultiplier"/>, the way the game prices some products (Item.itemToSetValueFrom).
+    /// E.g. a finer grade of a wine. Not together with <see cref="ValueFromIngredients"/>.
+    /// </summary>
+    public string ValueFromItem;
+
+    /// <summary>The multiplier for <see cref="ValueFromItem"/>.</summary>
+    public float ValueMultiplier = 1f;
+
+    /// <summary>
     /// The item's colour when used in a building (Item.usableColor), e.g. the liquid in the cooking
     /// pot. The game gives every jam, jelly, juice and sap one; plain items are white.
     /// </summary>
@@ -53,6 +63,15 @@ namespace TinyLib
     /// </summary>
     public bool UsableForVinegar = false;
 
+    /// <summary>
+    /// If set, the item is a hat workers can wear: owning one puts it in the worker's hat menu, and
+    /// wearing one takes it from storage. This is the worn picture: 16x16 like the game's hats, with
+    /// the hat's bottom row 10 rows from the top and centred on x 8 (the game's crown fills columns 5-10,
+    /// rows 7-10 from the top). It may be the same as <see cref="Texture"/>. Set ItemType to items.
+    /// Saved on the worker by a number made from the item's full id, so keep the Id.
+    /// </summary>
+    public Func<Texture2D> HatTexture;
+
     internal void Validate()
     {
       Ids.ValidateLocalId(Id, "Custom item");
@@ -62,6 +81,10 @@ namespace TinyLib
         throw new ArgumentException($"Custom item '{Id}' needs a Texture.");
       if (ValueFromIngredients < 0f)
         throw new ArgumentException($"Custom item '{Id}': ValueFromIngredients can't be negative.");
+      if (!string.IsNullOrEmpty(ValueFromItem) && ValueFromIngredients > 0f)
+        throw new ArgumentException($"Custom item '{Id}': use ValueFromItem or ValueFromIngredients, not both.");
+      if (ValueMultiplier < 0f)
+        throw new ArgumentException($"Custom item '{Id}': ValueMultiplier can't be negative.");
     }
   }
 

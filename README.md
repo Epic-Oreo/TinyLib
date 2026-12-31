@@ -11,7 +11,7 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 ![MelonLoader](https://img.shields.io/badge/MelonLoader-0.7.3-c27c4e?style=for-the-badge)
 ![Unity](https://img.shields.io/badge/Unity-6000.3.8%20Mono-222222?style=for-the-badge&logo=unity)
 ![.NET](https://img.shields.io/badge/.NET%20Framework-4.8-512bd4?style=for-the-badge&logo=dotnet)
-![Version](https://img.shields.io/badge/version-0.1.0-e6b85c?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.2.0-e6b85c?style=for-the-badge)
 
 [TinyMultiplayer](https://github.com/Epic-Oreo/TinyMultiplayer) · [TinyWander](https://github.com/Epic-Oreo/TinyWander) · [TinyUtility](https://github.com/Epic-Oreo/TinyUtility) · [TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent)
 
@@ -23,11 +23,12 @@ Add items, plants, trees and recipes, rebalance the game's own content, and plug
 
 | | |
 |---|---|
-| 🍓 **Custom content** | Items, plants and trees (producers included) and crafting recipes for the cooking pot, keg, oven, fermentation rock and windmill. |
+| 🍓 **Custom content** | Items, plants and trees (producers included), machines, animals, hats, and crafting recipes for the cooking pot, keg, oven, fermentation rock and windmill. |
 | ⚖️ **Change the game's content** | `ModifyItem` / `ModifyPlant` to rebalance the game's own items and plants. |
 | 📦 **JSON content packs** | Drop a `pack.json` and some PNGs into `UserData/TinyLib/Packs/<name>/`. No C# needed. |
 | 🎨 **Dev tools** | Live texture reload from disk, a sprite lint that catches soft edges and odd canvas sizes, and `/report`. |
 | 🖥️ **In-game menu & console** | Windows, menu and settings sections, and `/commands` that every mod can extend (`TinyLib.UI`). |
+| 📖 **Guide book** | `TinyUI.AddGuidePage(...)` adds pages that explain your mod to players, in the Guide Book (on the title screen, pause menu and TinyLib's menu). It also lists every crop, modded ones included, by itself. [Docs](docs/ui.md#a-guide-book-page) |
 | ⌨️ **Rebindable controls** | `Controls.Register(...)` gives each mod keys the player can change in Settings → Controls, in `Controls.cfg`, or with `/controls`. |
 | 🌐 **Mod-to-mod networking** | `ModNet` sends small messages to the same mod in the other players' games. A multiplayer mod such as TinyMultiplayer carries them; without one it does nothing. [Docs](docs/multiplayer.md) |
 | 🏷️ **Version display** | `VersionDisplay.Add("MyMod", "1.2.0")` adds your mod to the version list in the main menu. [Docs](docs/ui.md#version-display) |
@@ -134,7 +135,7 @@ Game paths live in `TinyT.Shared.props`. Override them with `-p:GameDir=...`. Ea
 ## 🧩 Related
 
 - **[TinyUtility](https://github.com/Epic-Oreo/TinyUtility)**: cheats and debug tools built on TinyLib's menu.
-- **[TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent)**: an example content mod (Glowberry and a Maple tree).
+- **[TinyT.ExampleContent](https://github.com/Epic-Oreo/TinyT.ExampleContent)**: an example content mod (Glowberry).
 
 <div align="center">
 <sub>Made for Tiny Terraces by VuVuu. TinyLib is a fan-made mod and isn't affiliated with the developer.</sub>

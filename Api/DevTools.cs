@@ -54,10 +54,15 @@ namespace TinyLib
       {
         var c = ContentRegistry.CountsFor(pack);
         sb.AppendLine($"{pack.Id}  ({pack.Source})");
-        sb.AppendLine($"   {c.Items} items, {c.Plants} plants, {c.Recipes} recipes, {ContentRegistry.ModificationCount(pack)} modifications" +
+        sb.AppendLine($"   {c.Items} items, {c.Plants} plants, {c.Recipes} recipes, {ContentRegistry.MachineCount(pack)} machines, {ContentRegistry.ModificationCount(pack)} modifications, {ContentRegistry.ShopUnlockCount(pack)} shop unlocks" +
                       (pack.SourceFolder != null ? $", textures from {pack.SourceFolder}" : ""));
       }
       if (!ContentRegistry.AllPacks.Any()) sb.AppendLine("(none)");
+      sb.AppendLine();
+
+      // For UnlockAtGoal: the ids (and numbers) of the loaded farm's goals.
+      sb.AppendLine("== Goals ==");
+      sb.AppendLine(ContentRegistry.DescribeGoals(Manager.instance));
       sb.AppendLine();
 
       if (ContentRegistry.IsBuilt)
@@ -73,6 +78,8 @@ namespace TinyLib
         foreach (var plant in ContentRegistry.BuiltPlants.Where(p => p != null))
           sb.AppendLine($"plant {plant.name}  {plant.growthSprites?.Length} stages, grows in {plant.growthTimeInSeconds}s" +
                         (plant.producer ? $", producer every {plant.produceTimeInSeconds}s" : ""));
+        foreach (var machine in ContentRegistry.BuiltMachines.Where(m => m != null))
+          sb.AppendLine($"machine {machine.name}  ({machine.specialBuildingType}), costs {machine.cost}");
         sb.AppendLine();
       }
 

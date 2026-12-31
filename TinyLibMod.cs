@@ -27,6 +27,8 @@ namespace TinyLib
     {
       TinyUI.Update();
       VersionDisplay.Update();
+      GameTab.Update();
+      Internal.HoverGuard.Update();
       if (!DevTools.AutoReloadTextures || !ContentRegistry.IsBuilt) return;
       float now = Time.unscaledTime;
 
